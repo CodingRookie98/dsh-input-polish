@@ -1,0 +1,10 @@
+# 本包提供的输入框「润色」能力由 client 半注册成 dock 条目；这份 patch 只负责
+# 把 bundle 插进插件层栈。润色上下文与模型调用由 host 半经官方 Typert Remote 提供。
+# 架构与数据流见 README 与 host.ts / src/client-entry.ts。
+- insert:
+    # 固定 id：该供应行必须保持开启；停用后本包客户端会失去 shared 客户端供应。
+    # 多个插件共用同一个 id，宿主会把开关标成“无法唯一定位”并禁用。
+    - id: dsh-plugin-shared
+      name: "@jayyuen66/dsh-plugin-shared"
+    - id: dsh-input-polish
+      name: "dsh-input-polish"

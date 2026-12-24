@@ -1,0 +1,368 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch: {}
+  # 每周跑一次，抓的是**上游漂移**：宿主 @deepseek-ai/dsh 与工具链升级不会伴随
+  # 本仓的提交，只靠 push/PR 触发的门禁永远看不见它们。public 仓的标准 runner 免费。
+  # 注意：public 仓 60 天无活动时，GitHub 会自动停用定时工作流——这不需要额外维护，
+  # 但「上周没跑」不等于「上周全绿」，读结论时别把它当连续证据。
+  schedule:
+    - cron: "37 3 * * 1"
+# 同一分支上后到的提交取消前一个。发布用的是另一套规则（publish.yml 的
+# cancel-in-progress: false）——发布不能中途取消。
+# 组的键里带 event_name：周度漂移检测与 main 上的 push 都落在 refs/heads/main 上，
+# 只按 ref 分组会让后到的把先到的取消掉，而周度那一跑是「上游变了没有」的唯一信号，
+# 被取消等于这一周没量到。取消只给 push 与 pull_request：同一分支连推几次时，旧那一轮
+# 的五格矩阵没有任何人还要它的结论；其余事件各占一组，互不覆盖。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+# 门槛只需要读代码。写成白名单而不是省略：省略会拿到仓库默认权限，而默认可能是读写。
+permissions:
+  contents: read
+# pnpm 取具体补丁版本而不是主版本 12：`version: 12` 让每次运行拿上游最新的 12.x，补丁差在安装树的
+# 解法上是可观察的行为差异（本族各仓 cordis.patch.yml 就记着 pnpm 某个小版本的 add 缺陷）。取值与
+# 伞根 packageManager 同源，也是各仓 lockfile 当期由之生成的那一枚。规则：九仓 CI 都在 workflow 级
+# env 里写这枚字面值；唯一例外是 dsh-lesson-loop，它的 package.json 自带 packageManager，由
+# pnpm/action-setup 自己读，再写 env 就成了两份唯一来源。
+env:
+  PNPM_VERSION: 12.25.1
+jobs:
+  gate:
+    # job 名把 os 与 node 都带上：矩阵是 5 格，只写 node 会让 `gate (node 24)` 重复 3 次，
+    # 分支保护的必需检查按名字匹配，任意一格通过即满足，分不出是哪个平台红的。
+    name: gate (${{ matrix.os }} / node ${{ matrix.node }})
+    strategy:
+      # fail-fast: false —— 一格红不该藏起其余格的结论。矩阵的价值在于「哪一档坏了」，
+      # 默认的快速失败会把它压成一个布尔值。
+      fail-fast: false
+      matrix:
+        # Windows 那一格有两件事只有它能验：
+        #  ① 检出本身的行尾。Git for Windows 的机器级 core.autocrlf=true 会把工作树换成
+        #    CRLF，而 oxfmt 的 endOfLine 默认是 lf —— 于是 fmt:check 会把每个文件都判成
+        #    未格式化（内容一字不差）。本仓用 .gitattributes 钉住 eol=lf，这一格就是它的判据。
+        #  ② 宿主路径语义。本仓的 role 路径包含判据走 path.relative 与两种分隔符拆分
+        #    （见 host.ts 里 isWithinRoot 与 pathSegments 的说明），盘符大小写由 win32
+        #    语义统一处理；本机 darwin 只能用桩值模拟真实 win32 的 path.sep / os.homedir()。
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [24.22.3]
+    runs-on: ${{ matrix.os }}
+    # 官方对单 job 的上限是 6 小时，那是「系统允许」不是「应该允许」。不设这一行，
+    # 一个卡住的 install 或测试会烧满 6 小时 runner 分钟才被杀，而期间没有任何信号。
+    timeout-minutes: 35
+    # 定时触发的运行会把整个矩阵跑一遍。这里**不能**用 job 级 if 去裁矩阵：
+    # jobs.<job_id>.if 可用的上下文只有 github / needs / vars / inputs，没有 matrix，
+    # 写 matrix.os 会被判「Invalid workflow file」而让整个工作流加载失败。
+    # 想只跑主格只能放进 matrix 本身或拆成独立工作流；全矩阵每周跑一遍在 public 仓免费。
+    steps:
+      # action 钉 commit SHA：tag 可以被上游移动，钉住之后「换了构建器」才是一次可评审的
+      # diff。版本号写在同行注释里，升级时照改这一行。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 本仓的 workflow 不用 git 写动词，token 没必要留在 .git/config 里：
+          # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      # registry-url 留空：本仓 CI 不发布，装依赖走包自己的 .npmrc（@jayyuen66 指向公共 npm）。
+      # 配上 registry-url 会让 setup-node 生成一份用户级 .npmrc，把 CI 的解析规则改成和开发者不一样。
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      # Windows runner 的默认 shell 是 pwsh：pwsh 把 pnpm 解析成 .ps1 垫片时，pnpm 步会
+      # 零输出、秒退 0 而结论 success。本仓的 pnpm 步显式走 bash；这一步在每一格先把
+      # 解析到的 pnpm 路径与版本打出来，作为「工具就位」的正向证据。
+      - name: pnpm 可用性
+        shell: bash
+        run: |
+          command -v pnpm
+          pnpm --version
+      # --frozen-lockfile：lockfile 与 package.json 不一致时直接失败，而不是在 CI 里静默改一份
+      # lockfile 后继续跑——那样绿的是「CI 现场解出来的那棵树」，不是仓库里这一份。
+      - shell: bash
+        run: pnpm install --frozen-lockfile
+      # check 里已含 host.js/client.js 与最新构建逐字节一致的新鲜度断言：改了 host.ts、src/*.ts
+      # 或构建脚本却忘了重建，在这一趟里就会被拦下。
+      # CI 走 `check:ci` 而不是 `check`：后者末尾的 `check:post` 里有一道 assembly-smoke，
+      # 判据是「装配文件哈希 == 一次真实启动的记录」。真实启动要装 721M 的宿主（本机实测
+      # `npm install --ignore-scripts` 69s），十仓 × 三平台装不起，所以装配取证不进 CI，
+      # 由人工 `node scripts/gates.mjs record --live` 在本机现取现写。CI 因此只跑到 test 为止；
+      # 少跑的只有 assembly-smoke；coverage 由下一步单独跑 `--only coverage`，不再留给本地 `check`。
+      - shell: bash
+        env:
+          NO_COLOR: "1"
+        run: |
+          set -o pipefail
+          pnpm run check:ci 2>&1 | tee "$RUNNER_TEMP/gate.log"
+      # 假绿的形态是「格子 success 但什么都没跑」（pwsh + pnpm 的历史实测）。判据落在门禁
+      # 本该产出的行上：没有 vitest 的测试汇总行就是没真跑，这里把红补上。不带 if：
+      # 门禁真红时本步不执行，不盖住真正的失败原因。
+      - name: 断言门禁真跑出测试
+        shell: bash
+        run: |
+          if ! grep -q "Test Files" "$RUNNER_TEMP/gate.log"; then
+            echo "::error::门禁日志里没有 vitest 测试汇总行——判定步骤可能没有真跑"
+            exit 1
+          fi
+      # 覆盖率只在一次运行的日志里滚一遍就没了，翻起来费劲。落成产物之后，「这次为什么掉了」
+      # 可以直接把报告下下来看，而不必重跑一次。
+      # 带 always()：check 红了的时候覆盖率报告才是排查起点，而默认的 if 会在上一步失败后
+      # 整步跳过——最该有产物的那一次恰好没有。
+      # 三格都产 coverage/（三格跑同一条链），所以三格都传、按平台分名：
+      # 同名会互相覆盖，而覆盖率本来就依赖平台，恰好是最不该被合成一份的那种报告。
+      # 覆盖率门（coverage）在 check:post 里与 assembly-smoke 同段；真实启动宿主不进 CI，
+      # 但覆盖率判据本身不依赖宿主。这里单独跑 `--only coverage`，三平台各用自己的报告，
+      # 不再让覆盖率只由本地 check 覆盖。
+      - name: 覆盖率门（三平台）
+        if: always() && matrix.node == '24.22.3'
+        shell: bash
+        run: node scripts/gates.mjs run --only coverage
+
+      - name: 上传覆盖率报告
+        if: always() && matrix.node == '24.22.3'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.os }}
+          path: coverage/
+          retention-days: 7
+          # 这里取 warn 而不是 error：这一步在 `if: always()` 下跑，而 coverage/
+          # 由 `pnpm run check:ci` 里的 vitest 产出——typecheck / lint / build 任一先红时
+          # 目录根本不存在。此时判红会盖住真正的失败原因，还把后面的步骤一起中断。
+          # 缺产物本身就是「门禁没跑完」的信号，不需要这一步再报一次。
+          if-no-files-found: warn
+      # 门禁不该改写仓库内容。判据落在**跟踪文件**上：产物（host.js / client.js / types/）都在
+      # .gitignore 里，所以这里为「零」意味着构建没有回头动过被跟踪的字节。
+      # 只在 ubuntu 格判：win32 上 core.autocrlf 会让检出本身带上 CRLF，那与门禁无关
+      # （.gitattributes 已钉住 eol=lf，但这一步用的是 `test -z` 这条 POSIX 判据，非 ubuntu 格不适用）。
+      - name: 构建没有改动被跟踪的字节
+        if: matrix.os == 'ubuntu-latest'
+        run: test -z "$(git status --porcelain --untracked-files=no)"
+      # 运行页顶部的摘要：把结果留在这一页，不必点进每一步的日志里找。
+      # 它必须排在 job 的最后一步：job.status 在执行到那一步时才求值，后面若还有判定步骤，
+      # 后续步骤失败而摘要早已写成 success——那一行会成为唯一的结论，且是错的。
+      - name: 运行摘要
+        if: always()
+        # 脚本体是 bash 写法（`{ …; } >> "$GITHUB_STEP_SUMMARY"`）；矩阵含 windows 格，
+        # 而 Windows runner 的默认 shell 是 pwsh，不显式声明的会解析失败。
+        shell: bash
+        run: |
+          {
+            echo "### ${{ matrix.os }} / node ${{ matrix.node }}"
+            echo ""
+            echo "- 门禁：${{ job.status }}"
+            echo '- 门禁命令：pnpm run check:ci（本地另跑 check 才含 check:post）'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # install-probe：门禁绿了不等于「装出去能用」。判据只能在消费侧的安装布局上，
+  # 所以这里打真包、进干净目录、真 import。
+  install-probe:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # 只读。这个 job 在 PR 上也会跑，而 pnpm pack 会执行 PR 代码里的 prepack、npm install 会
+    # 执行依赖的安装脚本；给它任何写入权限，等于让 PR 里的代码决定用那权限做什么。
+    # 签来源证明需要的那两项权限留在下面的 attest job 里。
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 本仓的 workflow 不用 git 写动词，token 没必要留在 .git/config 里：
+          # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.22.3
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 只用 pnpm pack：`npm pack` 不解析 `catalog:`，会把未解析的协议原样写进 tarball 的
+      # package.json，随后任何 `npm install` 都在
+      # EUNSUPPORTEDPROTOCOL Unsupported URL Type "catalog:" 上失败——那不是产物缺陷，
+      # 是打包器选错了。publish.yml 走的是 `pnpm publish`。
+      - name: 打包（发布器与 CI 都用 pnpm）
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/pkg
+          pnpm pack --pack-destination /tmp/pkg
+      # 交给 attest job。只有 push 到 main 的产物需要来源证明：PR 的产物不签，
+      # schedule/workflow_dispatch 的产物也没有发布语义，传上去只是没人认领的字节。
+      - name: 留存 tarball 供 attest 使用
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-tarball
+          path: /tmp/pkg/*.tgz
+          retention-days: 7
+          if-no-files-found: error
+      - name: 干净目录安装 tarball（lockfile 哈希校验）
+        run: |
+          set -euo pipefail
+          tarball="$(find /tmp/pkg -name '*.tgz' -print -quit)"
+          # 空值单独立一条红：`set -u` 不判空串，否则失败点会落成「npm install 装了空路径」，
+          # 读起来像产物装不上，而不是 pnpm pack 没产出 tgz。
+          if [ -z "$tarball" ] || [ ! -f "$tarball" ]; then
+            echo "::error::/tmp/pkg 下没有 tgz——pnpm pack 没产出可安装的包"
+            exit 1
+          fi
+          mkdir -p /tmp/probe && cd /tmp/probe
+          # 探针会改写 package.json 并清空 node_modules：marker 是它在 CI 一次性目录里的显式放行。
+          touch .probe-install-ok
+          npm init -y >/dev/null
+          # 不传 --legacy-peer-deps：那正是本包 peer 面能不能被默认安装语义吃下去的判据。
+          # 安装编排收进仓根的 probe-install.mjs：说明符写进 package.json → 只解析 lockfile →
+          # npm ci 按锁里的 integrity 做哈希校验安装。不把 `npm install` 写在 run 块里的理由：
+          # scorecard 的 PinnedDependencies 把 run 块里任何 npm install 判成「未按哈希锁定」，
+          # 唯一放行形态是 npm ci；而 npm ci 必须先有一份锁，动态范围也只能先落进 package.json。
+          # 锁是这一档现算的，peer 仍按 npm 的默认安装语义解析——探针的判据没有变。
+          node "$GITHUB_WORKSPACE/probe-install.mjs" --prod "dsh-input-polish@file:$tarball"
+      - name: 装载探针（入口形状 + bundle patch 随包）
+        run: |
+          # 单引号是刻意的：脚本体里有 JS 模板串，交给 shell 展开就坏了。
+          set -euo pipefail
+          cd /tmp/probe
+          node --input-type=module -e '
+          import { existsSync, readFileSync } from "node:fs";
+          import { createRequire } from "node:module";
+          import path from "node:path";
+          const NAME = "dsh-input-polish";
+          const mod = await import(NAME);
+          // 入口形状两态都收：本仓是纯命名导出（apply / Config / inject 平铺在模块顶层），
+          // 而同级包里也有默认导出的。写死一种形态会让另一种误报——判据是「这些成员能从
+          // 一个入口拿到」，不是「它们挂在 default 上」。
+          const plugin = mod.default ?? mod;
+          if (typeof plugin?.apply !== "function") throw new Error("入口没有 cordis 插件形状：缺 apply");
+          if (plugin.Config === undefined) throw new Error("入口缺 Config：宿主配置校验无法进行");
+          const require = createRequire(import.meta.url);
+          const pkgDir = path.dirname(require.resolve(NAME + "/package.json"));
+          const manifest = require(NAME + "/package.json");
+          const patchRel = manifest.dsh?.bundle?.patch;
+          if (!patchRel) throw new Error("package.json 缺 dsh.bundle.patch：宿主不会把它 reconcile 进层栈");
+          const patch = path.join(pkgDir, patchRel);
+          if (!existsSync(patch)) throw new Error(`bundle patch 没随包发出：${patchRel}`);
+          const text = readFileSync(patch, "utf8");
+          // 守卫要判的是「有没有一条条目按裸包名引用本包」，不是「有没有 id 行」也不是
+          // 「全文出现过这个串」：注释里的 `# - id:` 会让前者过，而 `.../settings` 子路径
+          // 条目天然包含完整包名会让后者过——两种情况下主入口都丢了，条目却照样注册不上。
+          const patchLines = text.split(/\r?\n/u);
+          const entries = [];
+          let section = null;
+          let current = null;
+          for (const line of patchLines) {
+            if (/^[ \t]*(?:#|$)/u.test(line)) continue;
+            const sectionHit = /^-([ \t]+)([A-Za-z]+):[ \t]*$/u.exec(line);
+            if (sectionHit !== null) {
+              section = sectionHit[2];
+              current = null;
+              continue;
+            }
+            if (/^\S/u.test(line)) {
+              section = null;
+              current = null;
+              continue;
+            }
+            if (section !== "insert") continue;
+            if (/^[ \t]*-[ \t]+/u.test(line)) {
+              current = {};
+              entries.push(current);
+            }
+            if (current === null) continue;
+            const fieldHit = /^[ \t]*(?:-[ \t]+)?(id|name):[ \t]*(?:"([^"]*)"|(\S+))[ \t]*$/u.exec(line);
+            if (fieldHit !== null) current[fieldHit[1]] = fieldHit[2] ?? fieldHit[3];
+          }
+          if (entries.length === 0) throw new Error(`bundle patch 里没有 insert 条目：${patchRel}`);
+          if (!entries.some((entry) => entry.name === NAME)) throw new Error(`bundle patch 没有按裸包名引用 ${NAME} 的条目`);
+          console.log("装载通过：apply / Config / bundle patch 均就位");
+          '
+
+  # 来源证明是给「这次运行打出来的这份产物」出的第三方可验凭据，不是多一步验证：
+  # 签在 PR 上，那张证明看起来属于本仓，指向的却是 PR 里 prepack 脚本产出的字节。
+  # 它也不能靠在同一 job 里给某一步加 if 来做——id-token 与 attestations 是 job 级权限，
+  # 挂上去就等于 PR 也拿到了写入能力，权限范围不会因为某一步被跳过而收窄。所以拆成独立 job。
+  attest:
+    needs: install-probe
+    # 只在 push 到 main 时签：schedule 的周度漂移检测与 workflow_dispatch 都不产出
+    # 可发布凭据，给它们 id-token/attestations 写权限只是放大可写范围。
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # 官方 README 要求三枚：id-token 换 Sigstore 身份，attestations 落证明，
+      # artifact-metadata 建产物存储记录。少最后一枚时证明仍能签，但存储记录那一步会失败。
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      # 不检出仓库：要签的是上面那一份产物的字节，与工作树无关。
+      - name: 取回 tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-tarball
+          path: /tmp/pkg
+      - name: 生成构建来源证明
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: /tmp/pkg/*.tgz
+
+  # 依赖审查：只在 PR 上跑。它比的是「这个 PR 引入的依赖」与 GitHub Advisory Database，
+  # 拦的是「今天能装、明天被披露有洞」那一类。push 上没有「引入」这个概念，所以不跑。
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 本仓的 workflow 不用 git 写动词，token 没必要留在 .git/config 里：
+          # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
+          persist-credentials: false
+      - name: 依赖审查
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # 高危即拦；低危只记录，否则一次上游披露会把所有仓的门都堵上。
+          fail-on-severity: high
+
+  # 工作流文件自身的静态检查。它抓的是「YAML 合法但 GitHub 不接受」那一类：
+  # 未知上下文、表达式语法、事件与输入拼写、shell 片段问题。job 级 if 里写 matrix
+  # 就属于这一类——YAML 解析得过，但整份工作流在 GitHub 上加载不起来。
+  #
+  # 只读权限：这个 job 只读工作流文件，不该有写仓库的能力。
+  # 覆盖本仓全部工作流（含 publish.yml）：只忽略 SC2016（理由见下），其余提示照常判红。
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # 本仓的 workflow 不用 git 写动词，token 没必要留在 .git/config 里：
+          # 后续步骤会跑仓库自己的 install/构建/测试脚本，也就跑得到依赖里的脚本。
+          persist-credentials: false
+      - name: 跑 actionlint
+        run: |
+          set -euo pipefail
+          # 版本与字节都钉住：release 的标签可以被上游移动，而这一个 job 是「工作流文件合不合法」
+          # 的唯一判据——判据本身可换，等于没有判据。校验和取自该 release 的
+          # actionlint_<版本>_checksums.txt，与本机下载到的产物逐字节核对过。
+          version=1.7.12
+          sha256=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          curl -fsSL -o /tmp/actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${version}/actionlint_${version}_linux_amd64.tar.gz"
+          printf '%s  %s\n' "$sha256" /tmp/actionlint.tar.gz | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp actionlint
+          # SC2016 的豁免由 -config-file 显式指定的 .github/actionlint.yaml 提供，
+          # 且落在 paths 段上、只覆盖 ci.yml 那一份；命令行上的 -ignore 是全局正则，
+          # 一并传给四份工作流，按文件收窄就失效了（见该文件的注释）。
+          # shell 先把 glob 展开，再把文件清单交给它。
+          /tmp/actionlint -config-file .github/actionlint.yaml .github/workflows/*.yml

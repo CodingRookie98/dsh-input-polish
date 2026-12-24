@@ -1,0 +1,214 @@
+{
+  "name": "dsh-input-polish",
+  "version": "0.2.0",
+  "private": true,
+  "description": "dsh 插件：对话输入框一键「润色」——结合当前会话目录与最近对话，用当前会话模型重写草稿并写回。",
+  "keywords": [
+    "cordis",
+    "dsh",
+    "dsh-plugin",
+    "input-polish",
+    "prompt-engineering",
+    "ui"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "JayYuen",
+    "url": "https://github.com/JayYuen666"
+  },
+  "files": [
+    "icon.svg",
+    "host.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/zh.json",
+    "locale/en.json",
+    "docs",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "./host.js",
+    "./client.js"
+  ],
+  "main": "host.js",
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.client.json && tsc --noEmit -p src/tsconfig.json && tsc --noEmit -p tsconfig.build-scripts.json",
+    "lint": "oxlint .",
+    "test": "vitest run --coverage",
+    "check:pre": "node scripts/gates.mjs run --pre",
+    "check:post": "node scripts/gates.mjs run --post",
+    "check:gates": "node scripts/gates.mjs run --all",
+    "check:close": "node scripts/gates.mjs run --close",
+    "check:report": "node scripts/gates.mjs run --report",
+    "check": "npm run --loglevel=warn check:pre && npm run --loglevel=warn build:client && npm run --loglevel=warn build && npm run --loglevel=warn test && npm run --loglevel=warn check:post",
+    "check:ci": "npm run --loglevel=warn check:pre && npm run --loglevel=warn build:client && npm run --loglevel=warn build && npm run --loglevel=warn test",
+    "build:client": "node build-client.mjs",
+    "build": "node build-host.mjs",
+    "prepack": "npm run --loglevel=warn build:client && npm run --loglevel=warn build",
+    "fmt:check": "oxfmt --check . --ignore-path .gitignore --ignore-path .prettierignore"
+  },
+  "dependencies": {
+    "@jayyuen66/dsh-plugin-shared": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.2.1",
+    "@deepseek-ai/cordis-plugin-group": "1.2.1",
+    "@deepseek-ai/cordis-plugin-include": "1.2.1",
+    "@deepseek-ai/cosmokit": "1.10.1",
+    "@deepseek-ai/dsh-agent": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-agent-default-model": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-agent-loop": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-agent-loop-testkit": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-app-boot": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-brand": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-conversation": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-config-editor": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-error": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-fs": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-fs-local": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-fs-patch": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-launch-environment": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-llm": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-output-retention": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-ptc-runtime": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-sandbox": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-sandbox-policy": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-scope": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-session": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-session-data": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-session-persistence": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-session-projection": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-session-store": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-settings": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-system-prompt": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-timeout": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-tools": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-user-approval": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-util-values": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-working-directory": "0.3.0-rc.3",
+    "@deepseek-ai/dsh-working-directory-context": "0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "3.20.1",
+    "@e18e/eslint-plugin": "catalog:",
+    "@rolldown/plugin-transform-imports": "0.1.3",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint-plugin-regexp": "catalog:",
+    "eslint-plugin-sonarjs": "catalog:",
+    "eslint-plugin-zod": "catalog:",
+    "happy-dom": "catalog:",
+    "markdownlint-cli2": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "rolldown": "catalog:",
+    "svglint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.2.1",
+    "@deepseek-ai/cosmokit": "^1.10.1",
+    "@deepseek-ai/dsh": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-agent-default-model": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-brand": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-conversation": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-renderer": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-settings": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-fs": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-fs-patch": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-llm": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-output-retention": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-session": "^0.3.0-rc.3",
+    "@deepseek-ai/dsh-typert-protocol": "^0.3.0-rc.3",
+    "@deepseek-ai/schemastery": "^3.20.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/cosmokit": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-agent-default-model": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-locale": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-conversation": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-renderer": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-settings": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-client-ui-slots": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-fs": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-llm": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-session": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "icon": "icon.svg",
+  "engines": {
+    "dsh": "^0.3.0-rc.3",
+    "node": ">=24.22.3"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": false,
+      "external": [
+        "@jayyuen66/dsh-plugin-shared/client"
+      ]
+    }
+  }
+}

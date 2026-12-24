@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="pol-title pol-desc" font-family="Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif">
+  <title id="pol-title">dsh-input-polish — 输入框旁只有一个「润色」按钮</title>
+  <desc id="pol-desc">输入框右侧唯一的润色按钮调用 inputPolish Remote 命名空间的 context、model、organize 三个方法；只有会话、草稿版本与输入阶段都未变时，才把润色结果整稿写回输入框。</desc>
+  <defs>
+    <linearGradient id="pol-bg" x2="100%" y2="100%"><stop stop-color="#0b1218"/><stop offset="1" stop-color="#080d12"/></linearGradient>
+    <linearGradient id="pol-accent"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#8a91ff"/></linearGradient>
+    <linearGradient id="pol-rim"><stop stop-color="#56c2f0" stop-opacity=".55"/><stop offset=".5" stop-color="#8a91ff" stop-opacity=".55"/><stop offset="1" stop-color="#56c2f0" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="pol-wash"><stop stop-color="#56c2f0" stop-opacity=".16"/><stop offset="1" stop-color="#8a91ff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="pol-tile" x2="100%" y2="100%"><stop stop-color="#56c2f0" stop-opacity=".20"/><stop offset="1" stop-color="#2a7fc0" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="pol-btn" x2="0%" y2="100%"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#2a7fc0"/></linearGradient>
+    <radialGradient id="pol-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop stop-color="#56c2f0" stop-opacity=".22"/><stop offset="1" stop-color="#56c2f0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pol-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop stop-color="#8a91ff" stop-opacity=".14"/><stop offset="1" stop-color="#8a91ff" stop-opacity="0"/></radialGradient>
+    <pattern id="pol-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <symbol id="pol-spark" viewBox="0 0 24 24"><path d="M12 2l2.6 6.9L21 11l-6.4 2.1L12 20l-2.6-6.9L3 11l6.4-2.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="pol-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="pol-sliders" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 12h3M11 12h9M4 17h9M17 17h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="13" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="15" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  </defs>
+  <style>
+    .pol-eyebrow{fill:#56c2f0;font-size:12.5px;font-weight:700;letter-spacing:2px}
+    .pol-title{fill:#f2f5fb;font-size:30px;font-weight:700}
+    .pol-sub{fill:#94a0b6;font-size:15px}
+    .pol-label{fill:#56c2f0;font-size:11.5px;font-weight:700;letter-spacing:1.6px}
+    .pol-strong{fill:#f2f5fb;font-weight:700}
+    .pol-copy{fill:#d6deec;fill-opacity:.84}
+    .pol-note{fill:#94a0b6;fill-opacity:.9}
+    .pol-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10}
+    .pol-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07}
+    .pol-tile{fill:url(#pol-tile);stroke:#56c2f0;stroke-opacity:.28}
+    .pol-icon{fill:none;color:#56c2f0}
+    .pol-badge{fill:url(#pol-wash);stroke:#56c2f0;stroke-opacity:.4}
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#pol-bg)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-a)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#pol-grid)"/>
+    <rect width="1180" height="3" fill="url(#pol-rim)" opacity=".6"/>
+  </g>
+  <text x="56" y="46" class="pol-eyebrow">DSH 插件 · 输入框润色</text>
+  <text x="56" y="88" class="pol-title">一个按钮，只做一件事：润色草稿</text>
+  <text x="56" y="120" class="pol-sub">结合活动工作目录上下文与最近真实对话，润色后整稿写回。</text>
+  <g transform="translate(852 42)"><rect width="272" height="30" rx="15" class="pol-badge"/><circle cx="17" cy="15" r="3.5" fill="#56c2f0"/><text x="29" y="19.5" font-size="12.5" font-weight="600" fill="#56c2f0">3 个 Typert Remote 方法</text></g>
+  <g transform="translate(1072 34)"><rect width="52" height="52" rx="16" class="pol-tile"/><use href="#pol-spark" x="14" y="14" width="24" height="24" class="pol-icon"/></g>
+
+  <g transform="translate(56 160)">
+    <rect width="600" height="300" rx="18" class="pol-panel"/>
+    <text x="24" y="32" class="pol-label">输入框 · conversation.input.right</text>
+    <rect x="24" y="48" width="552" height="112" rx="12" class="pol-soft"/>
+    <text x="44" y="82" class="pol-strong" font-size="14">草稿：帮我润色这份鉴权模块重构计划</text>
+    <text x="44" y="108" class="pol-copy" font-size="12.5">结合会话活动工作目录与最近真实对话，再整稿写回。</text>
+    <rect x="24" y="184" width="142" height="44" rx="22" fill="url(#pol-btn)"/>
+    <use href="#pol-spark" x="42" y="196" width="20" height="20" color="#0a0f16"/>
+    <text x="72" y="212" font-size="14" font-weight="700" fill="#0a0f16">润色</text>
+    <text x="184" y="212" font-size="12.5" fill="#56c2f0">← 本插件只注册这一个控件</text>
+    <text x="24" y="258" class="pol-note" font-size="12">槽位 conversation.input.right · 注册 id dsh-input-polish · 顺序 99</text>
+    <text x="24" y="280" class="pol-copy" font-size="12">空闲 → 润色中 → 失败（4 秒，原因在 tooltip）· 提交期或无 setDraft 时禁用</text>
+  </g>
+
+  <g transform="translate(700 160)">
+    <g>
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-folder" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">context</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">目录列表、文件大小与关键文件摘要</text>
+      <text x="68" y="71" class="pol-note" font-size="11">cwd = 活工作目录 → header.cwd 回落</text>
+    </g>
+    <g transform="translate(0 108)">
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-sliders" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">model</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">默认模型选择就绪检查</text>
+      <text x="68" y="71" class="pol-note" font-size="11">agentDefaultModel.currentSelection()</text>
+    </g>
+    <g transform="translate(0 216)">
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-spark" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">organize</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">宿主 llm.stream 重写，finish 必须是 stop</text>
+      <text x="68" y="71" class="pol-note" font-size="11">优先活 Agent 当前模型 → 回落默认模型</text>
+    </g>
+  </g>
+
+  <g transform="translate(56 488)">
+    <rect width="1068" height="132" rx="18" class="pol-panel"/>
+    <text x="24" y="32" class="pol-label">写回保护</text>
+    <g transform="translate(24 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">会话与 draftRev 都没变</text><text x="20" y="48" class="pol-copy" font-size="11.5">phase 保持 plain；输入动作对象同源</text></g>
+    <g transform="translate(364 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">失败绝不碰草稿</text><text x="20" y="48" class="pol-copy" font-size="11.5">错误态 4 秒，原因写在 tooltip 里</text></g>
+    <g transform="translate(704 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">过期结果直接丢弃</text><text x="20" y="48" class="pol-copy" font-size="11.5">输入框已变化 → 重写文本不写回</text></g>
+  </g>
+
+  <g transform="translate(56 642)">
+    <rect width="1068" height="48" rx="14" class="pol-soft"/>
+    <text x="24" y="29" class="pol-copy" font-size="12.8">无模型工具 · 无插件自建 HTTP 路由 · 只有一个按钮 · 可选模型设置卡 · 写回受保护</text>
+  </g>
+</svg>

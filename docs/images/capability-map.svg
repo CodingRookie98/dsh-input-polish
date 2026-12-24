@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="pol-title pol-desc" font-family="Inter, system-ui, 'Segoe UI', Arial, sans-serif">
+  <title id="pol-title">dsh-input-polish — one polish button beside the composer</title>
+  <desc id="pol-desc">A single Polish button in conversation.input.right calls the inputPolish Remote namespace (context, model, organize) and writes the polished draft back only when the session and draft are unchanged.</desc>
+  <defs>
+    <linearGradient id="pol-bg" x2="100%" y2="100%"><stop stop-color="#0b1218"/><stop offset="1" stop-color="#080d12"/></linearGradient>
+    <linearGradient id="pol-accent"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#8a91ff"/></linearGradient>
+    <linearGradient id="pol-rim"><stop stop-color="#56c2f0" stop-opacity=".55"/><stop offset=".5" stop-color="#8a91ff" stop-opacity=".55"/><stop offset="1" stop-color="#56c2f0" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="pol-wash"><stop stop-color="#56c2f0" stop-opacity=".16"/><stop offset="1" stop-color="#8a91ff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="pol-tile" x2="100%" y2="100%"><stop stop-color="#56c2f0" stop-opacity=".20"/><stop offset="1" stop-color="#2a7fc0" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="pol-btn" x2="0%" y2="100%"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#2a7fc0"/></linearGradient>
+    <radialGradient id="pol-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop stop-color="#56c2f0" stop-opacity=".22"/><stop offset="1" stop-color="#56c2f0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pol-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop stop-color="#8a91ff" stop-opacity=".14"/><stop offset="1" stop-color="#8a91ff" stop-opacity="0"/></radialGradient>
+    <pattern id="pol-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <symbol id="pol-spark" viewBox="0 0 24 24"><path d="M12 2l2.6 6.9L21 11l-6.4 2.1L12 20l-2.6-6.9L3 11l6.4-2.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="pol-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="pol-sliders" viewBox="0 0 24 24"><path d="M4 7h7M15 7h5M4 12h3M11 12h9M4 17h9M17 17h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="13" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="9" cy="12" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="15" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  </defs>
+  <style>
+    .pol-eyebrow{fill:#56c2f0;font-size:12.5px;font-weight:700;letter-spacing:2px}
+    .pol-title{fill:#f2f5fb;font-size:30px;font-weight:700}
+    .pol-sub{fill:#94a0b6;font-size:15px}
+    .pol-label{fill:#56c2f0;font-size:11.5px;font-weight:700;letter-spacing:1.6px}
+    .pol-strong{fill:#f2f5fb;font-weight:700}
+    .pol-copy{fill:#d6deec;fill-opacity:.84}
+    .pol-note{fill:#94a0b6;fill-opacity:.9}
+    .pol-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10}
+    .pol-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07}
+    .pol-tile{fill:url(#pol-tile);stroke:#56c2f0;stroke-opacity:.28}
+    .pol-icon{fill:none;color:#56c2f0}
+    .pol-badge{fill:url(#pol-wash);stroke:#56c2f0;stroke-opacity:.4}
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#pol-bg)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-a)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#pol-grid)"/>
+    <rect width="1180" height="3" fill="url(#pol-rim)" opacity=".6"/>
+  </g>
+  <text x="56" y="46" class="pol-eyebrow">DSH PLUGIN · INPUT POLISH</text>
+  <text x="56" y="88" class="pol-title">One button. One job: polish the draft.</text>
+  <text x="56" y="120" class="pol-sub">Combines the draft with live working-directory context and recent real turns.</text>
+  <g transform="translate(842 42)"><rect width="282" height="30" rx="15" class="pol-badge"/><circle cx="17" cy="15" r="3.5" fill="#56c2f0"/><text x="29" y="19.5" font-size="12.5" font-weight="600" fill="#56c2f0">3 Typert Remote methods</text></g>
+  <g transform="translate(1072 34)"><rect width="52" height="52" rx="16" class="pol-tile"/><use href="#pol-spark" x="14" y="14" width="24" height="24" class="pol-icon"/></g>
+
+  <g transform="translate(56 160)">
+    <rect width="600" height="300" rx="18" class="pol-panel"/>
+    <text x="24" y="32" class="pol-label">COMPOSER · conversation.input.right</text>
+    <rect x="24" y="48" width="552" height="112" rx="12" class="pol-soft"/>
+    <text x="44" y="82" class="pol-strong" font-size="14">Draft: polish this refactor plan for the auth module</text>
+    <text x="44" y="108" class="pol-copy" font-size="12.5">Uses the session's active working directory and recent real turns.</text>
+    <rect x="24" y="184" width="142" height="44" rx="22" fill="url(#pol-btn)"/>
+    <use href="#pol-spark" x="42" y="196" width="20" height="20" color="#0a0f16"/>
+    <text x="72" y="212" font-size="14" font-weight="700" fill="#0a0f16">Polish</text>
+    <text x="184" y="212" font-size="12.5" fill="#56c2f0">← the only control this plugin registers</text>
+    <text x="24" y="258" class="pol-note" font-size="12">slot conversation.input.right · registration id dsh-input-polish · order 99</text>
+    <text x="24" y="280" class="pol-copy" font-size="12">idle → polishing → failed (4 s, reason in tooltip) · disabled while submitting or without setDraft</text>
+  </g>
+
+  <g transform="translate(700 160)" font-size="12">
+    <g>
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-folder" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">context</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">directory listing, sizes and key-file snippets</text>
+      <text x="68" y="71" class="pol-note" font-size="11">cwd = live working directory → header.cwd</text>
+    </g>
+    <g transform="translate(0 108)">
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-sliders" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">model</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">default model selection readiness</text>
+      <text x="68" y="71" class="pol-note" font-size="11">agentDefaultModel.currentSelection()</text>
+    </g>
+    <g transform="translate(0 216)">
+      <rect width="424" height="84" rx="14" class="pol-soft"/>
+      <rect x="16" y="23" width="38" height="38" rx="11" class="pol-tile"/>
+      <use href="#pol-spark" x="25" y="32" width="20" height="20" class="pol-icon"/>
+      <text x="68" y="33" class="pol-strong" font-size="14">organize</text>
+      <text x="68" y="53" class="pol-copy" font-size="11.7">host llm.stream rewrite, finish must be stop</text>
+      <text x="68" y="71" class="pol-note" font-size="11">live agent model first → default model</text>
+    </g>
+  </g>
+
+  <g transform="translate(56 488)">
+    <rect width="1068" height="132" rx="18" class="pol-panel"/>
+    <text x="24" y="32" class="pol-label">GUARDED WRITE-BACK</text>
+    <g transform="translate(24 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">Session &amp; draftRev match</text><text x="20" y="48" class="pol-copy" font-size="11.5">phase stays plain; action face unchanged</text></g>
+    <g transform="translate(364 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">Failures never touch the draft</text><text x="20" y="48" class="pol-copy" font-size="11.5">4 s error flash; reason shown in tooltip</text></g>
+    <g transform="translate(704 48)"><rect width="322" height="66" rx="12" class="pol-soft"/><text x="20" y="27" class="pol-strong" font-size="13.5">Stale results are discarded</text><text x="20" y="48" class="pol-copy" font-size="11.5">input changed → rewritten text not applied</text></g>
+  </g>
+
+  <g transform="translate(56 642)">
+    <rect width="1068" height="48" rx="14" class="pol-soft"/>
+    <text x="24" y="29" class="pol-copy" font-size="12.8">No model tools · no plugin HTTP routes · one button · one optional model card · one guarded write-back</text>
+  </g>
+</svg>

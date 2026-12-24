@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="720" viewBox="0 0 1180 720" role="img" aria-labelledby="pol-title pol-desc" font-family="Inter, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif">
+  <title id="pol-title">dsh-input-polish — 从点击到写回的五步润色流程</title>
+  <desc id="pol-desc">一个按钮先并行预检 context 与 model，再经 organize 调用 llm.stream 重写草稿；只有会话、draftRev 与输入阶段都未变时，才把结果整稿写回输入框。</desc>
+  <defs>
+    <linearGradient id="pol-bg" x2="100%" y2="100%"><stop stop-color="#0b1218"/><stop offset="1" stop-color="#080d12"/></linearGradient>
+    <linearGradient id="pol-accent"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#8a91ff"/></linearGradient>
+    <linearGradient id="pol-rim"><stop stop-color="#56c2f0" stop-opacity=".55"/><stop offset=".5" stop-color="#8a91ff" stop-opacity=".55"/><stop offset="1" stop-color="#56c2f0" stop-opacity=".55"/></linearGradient>
+    <linearGradient id="pol-wash"><stop stop-color="#56c2f0" stop-opacity=".16"/><stop offset="1" stop-color="#8a91ff" stop-opacity=".10"/></linearGradient>
+    <linearGradient id="pol-tile" x2="100%" y2="100%"><stop stop-color="#56c2f0" stop-opacity=".20"/><stop offset="1" stop-color="#2a7fc0" stop-opacity=".24"/></linearGradient>
+    <linearGradient id="pol-step" x2="0%" y2="100%"><stop stop-color="#56c2f0"/><stop offset="1" stop-color="#2a7fc0"/></linearGradient>
+    <radialGradient id="pol-glow-a" gradientUnits="userSpaceOnUse" cx="1014.8" cy="0" r="330"><stop stop-color="#56c2f0" stop-opacity=".22"/><stop offset="1" stop-color="#56c2f0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pol-glow-b" gradientUnits="userSpaceOnUse" cx="0" cy="720" r="300"><stop stop-color="#8a91ff" stop-opacity=".14"/><stop offset="1" stop-color="#8a91ff" stop-opacity="0"/></radialGradient>
+    <pattern id="pol-grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M.5 34V.5H34" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+    <path id="pol-arrow" d="M0 -4H8V-8L16 0 8 8V4H0Z" fill="#56c2f0" fill-opacity=".82"/>
+    <symbol id="pol-spark" viewBox="0 0 24 24"><path d="M12 2l2.6 6.9L21 11l-6.4 2.1L12 20l-2.6-6.9L3 11l6.4-2.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+  </defs>
+  <style>
+    .pol-eyebrow{fill:#56c2f0;font-size:12.5px;font-weight:700;letter-spacing:2px}
+    .pol-title{fill:#f2f5fb;font-size:30px;font-weight:700}
+    .pol-sub{fill:#94a0b6;font-size:14.5px}
+    .pol-label{fill:#56c2f0;font-size:11.5px;font-weight:700;letter-spacing:1.6px}
+    .pol-strong{fill:#f2f5fb;font-weight:700}
+    .pol-copy{fill:#d6deec;fill-opacity:.84}
+    .pol-note{fill:#94a0b6;fill-opacity:.9}
+    .pol-panel{fill:#fff;fill-opacity:.045;stroke:#fff;stroke-opacity:.10}
+    .pol-soft{fill:#fff;fill-opacity:.03;stroke:#fff;stroke-opacity:.07}
+    .pol-tile{fill:url(#pol-tile);stroke:#56c2f0;stroke-opacity:.28}
+    .pol-icon{fill:none;color:#56c2f0}
+    .pol-badge{fill:url(#pol-wash);stroke:#56c2f0;stroke-opacity:.4}
+    .pol-num{fill:#0a0f16;font-size:11.5px;font-weight:700;text-anchor:middle}
+  </style>
+  <g aria-hidden="true">
+    <rect width="1180" height="720" fill="url(#pol-bg)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-a)"/>
+    <rect width="1180" height="720" fill="url(#pol-glow-b)"/>
+    <rect width="1180" height="720" fill="url(#pol-grid)"/>
+    <rect width="1180" height="3" fill="url(#pol-rim)" opacity=".6"/>
+  </g>
+  <text x="56" y="46" class="pol-eyebrow">DSH 插件 · 润色流程</text>
+  <text x="56" y="88" class="pol-title">从点击到写回，五步都有保护</text>
+  <text x="56" y="120" class="pol-sub">三个 Typert Remote 方法都挂在 inputPolish 命名空间；无插件自建 HTTP 路由，无模型工具。</text>
+  <g transform="translate(896 42)"><rect width="228" height="30" rx="15" class="pol-badge"/><circle cx="17" cy="15" r="3.5" fill="#56c2f0"/><text x="29" y="19.5" font-size="12.5" font-weight="600" fill="#56c2f0">organizeTimeoutMs + 5 秒</text></g>
+  <g transform="translate(1072 34)"><rect width="52" height="52" rx="16" class="pol-tile"/><use href="#pol-spark" x="14" y="14" width="24" height="24" class="pol-icon"/></g>
+
+  <g transform="translate(56 156)">
+    <rect width="1068" height="262" rx="18" class="pol-panel"/>
+    <text x="20" y="30" class="pol-label">请求路径 — 一个按钮，三个 Remote 方法</text>
+    <g transform="translate(20 44)">
+      <rect width="190" height="150" rx="12" class="pol-soft"/>
+      <circle cx="24" cy="24" r="10" fill="url(#pol-step)"/>
+      <text x="24" y="28" class="pol-num">1</text>
+      <text x="42" y="28" class="pol-strong" font-size="13.5">点击</text>
+      <text x="16" y="58" class="pol-copy" font-size="10.4">登记写回凭据<tspan x="16" dy="19">同步在途标记防重入</tspan><tspan x="16" dy="19">草稿不能为空</tspan><tspan x="16" dy="19">空稿在调用模型前即拒绝</tspan></text>
+    </g>
+    <use href="#pol-arrow" x="212" y="119"/>
+    <g transform="translate(228 44)">
+      <rect width="190" height="150" rx="12" class="pol-soft"/>
+      <circle cx="24" cy="24" r="10" fill="url(#pol-step)"/>
+      <text x="24" y="28" class="pol-num">2</text>
+      <text x="42" y="28" class="pol-strong" font-size="13.5">预检</text>
+      <text x="16" y="58" class="pol-copy" font-size="10.4">并行调用 context 与 model<tspan x="16" dy="19">context：目录条目与摘要</tspan><tspan x="16" dy="19">model：默认模型选择</tspan><tspan x="16" dy="19">两个预检各最多等 125 秒</tspan></text>
+    </g>
+    <use href="#pol-arrow" x="420" y="119"/>
+    <g transform="translate(436 44)">
+      <rect width="190" height="150" rx="12" class="pol-soft"/>
+      <circle cx="24" cy="24" r="10" fill="url(#pol-step)"/>
+      <text x="24" y="28" class="pol-num">3</text>
+      <text x="42" y="28" class="pol-strong" font-size="13.5">组装</text>
+      <text x="16" y="58" class="pol-copy" font-size="10.4">把目录列表整理成摘要<tspan x="16" dy="19">只取真实 user/model 轮次</tspan><tspan x="16" dy="19">system 只含规则与 cwd</tspan><tspan x="16" dy="19">数据放进 user 的围栏块</tspan></text>
+    </g>
+    <use href="#pol-arrow" x="628" y="119"/>
+    <g transform="translate(644 44)">
+      <rect width="190" height="150" rx="12" class="pol-soft"/>
+      <circle cx="24" cy="24" r="10" fill="url(#pol-step)"/>
+      <text x="24" y="28" class="pol-num">4</text>
+      <text x="42" y="28" class="pol-strong" font-size="13.5">润色</text>
+      <text x="16" y="58" class="pol-copy" font-size="10.4">Remote organize(...)<tspan x="16" dy="19">llm.stream 只接受 stop</tspan><tspan x="16" dy="19">宿主超时 organizeTimeoutMs</tspan><tspan x="16" dy="19">结果为空视为失败</tspan></text>
+    </g>
+    <use href="#pol-arrow" x="836" y="119"/>
+    <g transform="translate(852 44)">
+      <rect width="190" height="150" rx="12" class="pol-soft"/>
+      <circle cx="24" cy="24" r="10" fill="url(#pol-step)"/>
+      <text x="24" y="28" class="pol-num">5</text>
+      <text x="42" y="28" class="pol-strong" font-size="13.5">写回</text>
+      <text x="16" y="58" class="pol-copy" font-size="10.4">复核会话、draftRev、phase<tspan x="16" dy="19">并核对输入动作对象</tspan><tspan x="16" dy="19">setDraft 整稿替换</tspan><tspan x="16" dy="19">过期或失败绝不覆盖草稿</tspan></text>
+    </g>
+    <text x="20" y="234" class="pol-note" font-size="11.5">客户端等待 organize 的时限为 organizeTimeoutMs + 5 秒；宿主在 organizeTimeoutMs 到点时中止模型流。</text>
+  </g>
+
+  <g transform="translate(56 438)">
+    <rect width="1068" height="160" rx="18" class="pol-panel"/>
+    <text x="20" y="30" class="pol-label">保护栏 — 失败被挡在草稿之外</text>
+    <g transform="translate(20 44)">
+      <rect width="324" height="96" rx="12" class="pol-soft"/>
+      <text x="18" y="27" class="pol-strong" font-size="13.5">途中草稿变了</text>
+      <text x="18" y="50" class="pol-copy" font-size="10.6">用户继续编辑 · 切换会话 · 进入提交期<tspan x="18" dy="19">凭据作废，结果丢弃，新草稿保持原样</tspan></text>
+    </g>
+    <g transform="translate(364 44)">
+      <rect width="324" height="96" rx="12" class="pol-soft"/>
+      <text x="18" y="27" class="pol-strong" font-size="13.5">模型或超时失败</text>
+      <text x="18" y="50" class="pol-copy" font-size="10.6">非 stop 结束 · 空结果 · organizeTimeoutMs<tspan x="18" dy="19">按钮错误态 4 秒，原因在 tooltip，草稿不动</tspan></text>
+    </g>
+    <g transform="translate(708 44)">
+      <rect width="324" height="96" rx="12" class="pol-soft"/>
+      <text x="18" y="27" class="pol-strong" font-size="13.5">信任边界</text>
+      <text x="18" y="50" class="pol-copy" font-size="10.6">system 只有规则与 cwd；目录与对话进围栏<tspan x="18" dy="19">关键文件跳过凭据名与越根符号链接</tspan></text>
+    </g>
+  </g>
+
+  <g transform="translate(56 620)">
+    <rect width="1068" height="48" rx="14" class="pol-soft"/>
+    <text x="24" y="29" class="pol-copy" font-size="12.5">目录摘要固定 64 KiB（client+host 双重封顶）、最近对话默认 32 KiB/8 条（锚点优先、硬上限回退）；草稿与模型重写不截断，超限摘要整份跳过并如实计数。</text>
+  </g>
+</svg>

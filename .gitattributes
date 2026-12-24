@@ -1,0 +1,9 @@
+# * text=auto eol=lf 作用于仓库内所有被探测为文本的文件，不只是 oxfmt 覆盖的那部分；
+# oxfmt 的 endOfLine=lf 只是引入这条规则的动机之一。将来若出现需要 CRLF 的文件
+# （.bat/.cmd 之类），必须显式加 `eol=crlf` 或 `-text` 例外。
+#
+# 这行规则只对之后的检出与新增生效：eol=lf 不会把已以 CRLF 存进索引的内容改写回 LF。
+# 现量核对过 git ls-files --eol：全部跟踪文件索引与工作树两侧都是 lf，本仓目前没有
+# 需要重新规范化的存量。将来若引入 CRLF 存量，先 `git add --renormalize .` 单独提交，
+# 再用 git ls-files --eol 复核两侧全为 lf。
+* text=auto eol=lf

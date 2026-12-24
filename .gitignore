@@ -1,0 +1,19 @@
+# 构建产物：node build-client.mjs / build-host.mjs 写在包根（同名
+# 测试夹具、子目录同名文件不受牵连，故全部锚定到根）。构建脚本先写
+# <产物>.<pid>.<uuid>.tmp 再 rename，崩溃残留的临时文件靠最后一条通配收走。
+node_modules/
+/client.js
+/host.js
+/*.tmp
+/coverage/
+
+# 统一构建件的原子写到磁盘草稿目录（shared/lib/build-artifacts 的 writeArtifact）。
+/.tmp/
+
+# 装配冒烟证据：每次门禁现场起宿主生成，不随仓库走。
+# 基线 .gates/baseline.json 仍入库；证据绑的是「这次装配文件的字节」，
+# 入库之后只会变成一份过期的历史读数，改一次 host.ts 就十仓集体判无证据。
+/.gates/assembly.json
+skills-lock.json
+.agents/
+.agent-teams/
