@@ -105,6 +105,7 @@ import {
   type PolishStreamObservation,
   type PolishUsageObservation,
   type PolishUsageObserver,
+  type PolishUsageRecord,
   type PolishUsageSettlement,
 } from "./src/usage-record.ts";
 
@@ -1039,6 +1040,10 @@ function streamSnapshotOf(drain: DrainResult | undefined): PolishStreamObservati
     finishSeen: drain.finishSeen,
     finishKind: drain.finishKind,
     anomalies: drain.anomalies,
+    ...(drain.firstTextDeltaMs === undefined ? {} : { firstTextDeltaMs: drain.firstTextDeltaMs }),
+    ...(drain.firstReasoningDeltaMs === undefined
+      ? {}
+      : { firstReasoningDeltaMs: drain.firstReasoningDeltaMs }),
   };
 }
 
@@ -1083,22 +1088,24 @@ function settleObservation(
   observation: PolishUsageObservation | undefined,
   drain: DrainResult | undefined,
   status: OrganizeOutcomeStatus,
-): void {
-  if (observation === undefined) {
-    return;
+): PolishUsageRecord | undefined {
+  let record: PolishUsageRecord | undefined;
+  if (observation !== undefined) {
+    const { outcome, failureCode } = outcomeOfDrain(drain, status);
+    const settlement: PolishUsageSettlement = {
+      outcome,
+      ...(failureCode === undefined ? {} : { failureCode }),
+      stream: streamSnapshotOf(drain),
+    };
+    try {
+      observation.settle(settlement);
+      record = observation.record?.();
+    } catch {
+      // gates-allow: observer.settle 抛错不得替换/上抛原润色错误，也不改变成功结果
+      // observer fail-open：结算抛错既不改变成功结果，也不替换/上抛原润色错误。
+    }
   }
-  const { outcome, failureCode } = outcomeOfDrain(drain, status);
-  const settlement: PolishUsageSettlement = {
-    outcome,
-    ...(failureCode === undefined ? {} : { failureCode }),
-    stream: streamSnapshotOf(drain),
-  };
-  try {
-    observation.settle(settlement);
-  } catch {
-    // gates-allow: observer.settle 抛错不得替换/上抛原润色错误，也不改变成功结果
-    // observer fail-open：结算抛错既不改变成功结果，也不替换/上抛原润色错误。
-  }
+  return record;
 }
 
 /** 润色入口（读取方法调用；导出供测试注入假 stream）。失败文案与 system 提示都来自
@@ -1110,7 +1117,7 @@ export async function runOrganize(
   timeoutMs: number = ORGANIZE_TIMEOUT_MS,
   // 调用方的可选取消信号（旧形态）或 { callerSignal?, observer? }（新形态）。
   control?: RunOrganizeControl,
-): Promise<{ content: string }> {
+): Promise<{ content: string; observation?: PolishUsageRecord }> {
   const { prompt } = input;
   // prompt 在 OrganizeInput 里是必选 string（organize 读取方法已用 `typeof === "string"` 收敛成
   // 字符串再传入），故无需可选链；判空写成 `=== ""`，不把 `trim()` 的结果交给真值判断。
@@ -1162,6 +1169,8 @@ export async function runOrganize(
   let observation: PolishUsageObservation | undefined;
   let drain: DrainResult | undefined;
   let succeeded = false;
+  let content = "";
+  let settledUsage: PolishUsageRecord | undefined;
   try {
     const system = buildOrganizeSystem({ cwd: input.cwd }, messages);
     // 只有真正走到 llm.stream 才创建观察；前面的空 prompt/缺模型提前校验失败不记调用。
@@ -1181,12 +1190,12 @@ export async function runOrganize(
       purpose: "input-polish",
     });
     drain = await drainStreamResult(stream);
-    const content = textFromDrain(drain, messages);
-    if (content.length === 0) {
+    const drained = textFromDrain(drain, messages);
+    if (drained.length === 0) {
       throw new Error(messages.emptyOrganizeResult);
     }
     succeeded = true;
-    return { content };
+    content = drained;
   } catch (error: unknown) {
     // 只有「本函数的 timer 到点」才换成字典文案；调用方取消（callerSignal）与流自身的
     // 别的失败都原样上抛——把取消也说成超时会让界面报错指向错的成因。
@@ -1200,12 +1209,16 @@ export async function runOrganize(
   } finally {
     clearTimeout(timer);
     callerSignal?.removeEventListener("abort", onCallerAbort);
-    settleObservation(observation, drain, {
+    settledUsage = settleObservation(observation, drain, {
       timedOut: hasTimedOut(),
       callerAborted: callerSignal?.aborted === true,
       succeeded,
     });
   }
+  return {
+    content,
+    ...(settledUsage === undefined ? {} : { observation: settledUsage }),
+  };
 }
 
 // ── 配置（隐式注册 + volatile 字段）───────────────────────────────────────
@@ -1634,7 +1647,11 @@ async function organizePayload(
         scope.limitsOf().organizeTimeoutMs,
         control,
       );
-      return { ok: true, content: result.content };
+      return {
+        ok: true,
+        content: result.content,
+        ...(result.observation === undefined ? {} : { observation: result.observation }),
+      };
     } catch (error: unknown) {
       return { ok: false, error: errorText(error) };
     }

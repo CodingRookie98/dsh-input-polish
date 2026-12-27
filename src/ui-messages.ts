@@ -51,6 +51,22 @@ export interface UiMessages {
   readonly organizeWriteBackStale: string;
   /** 「润色」按钮 title（输入框处于提交期，输入区只读）。 */
   readonly organizeBusyTitle: string;
+  /** 上次润色读数片段：首个 reasoning delta 的耗时。 */
+  readonly organizeUsageFirstReasoning: string;
+  /** 上次润色读数片段：首个正文 text delta 的耗时。 */
+  readonly organizeUsageFirstText: string;
+  /** 上次润色读数片段：本次调用总耗时。 */
+  readonly organizeUsageTotal: string;
+  /** 上次润色读数片段：prompt token 数（可用时）。 */
+  readonly organizeUsageInputTokens: string;
+  /** 上次润色读数的 title / aria-label（{text} = 已拼好的读数片段）。 */
+  readonly organizeUsageTitle: string;
+  /** 观测图标按钮的 aria-label：查看上次润色过程。 */
+  readonly organizeUsageOpen: string;
+  /** 观测弹层标题。 */
+  readonly organizeUsageHeading: string;
+  /** 观测弹层脚注：首 token 与总耗时的口径。 */
+  readonly organizeUsageNote: string;
   /** 设置卡：模型覆盖小节标题。 */
   readonly settingsModelTitle: string;
   /** 设置卡：模型覆盖小节说明。 */
@@ -150,6 +166,14 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     organizeWriteBackUnavailable: "输入框动作不可用，无法写回",
     organizeWriteBackStale: "输入框内容已变化，润色结果未写回",
     organizeBusyTitle: "输入框正在提交，暂不能润色",
+    organizeUsageFirstReasoning: "思考首 token {ms}",
+    organizeUsageFirstText: "正文首 token {ms}",
+    organizeUsageTotal: "总耗时 {ms}",
+    organizeUsageInputTokens: "输入 {tokens} tokens",
+    organizeUsageTitle: "上次润色：{text}",
+    organizeUsageOpen: "查看上次润色过程",
+    organizeUsageHeading: "上次润色的过程信息",
+    organizeUsageNote: "首 token 从开始排流计时；总耗时不含预检与前端往返。",
     settingsModelTitle: "润色模型",
     settingsModelHint: "可选。默认跟随当前会话的模型与推理强度；覆盖后仅影响本插件的润色请求。",
     settingsModelLabel: "模型",
@@ -193,6 +217,15 @@ export const UI_MESSAGES: MessagesCatalog<UiMessages> = {
     organizeWriteBackUnavailable: "Input-box actions unavailable; cannot write back",
     organizeWriteBackStale: "The input box changed; the polished text was not applied",
     organizeBusyTitle: "The input box is submitting; cannot polish right now",
+    organizeUsageFirstReasoning: "first thinking token {ms}",
+    organizeUsageFirstText: "first text token {ms}",
+    organizeUsageTotal: "total {ms}",
+    organizeUsageInputTokens: "input {tokens} tokens",
+    organizeUsageTitle: "Last polish: {text}",
+    organizeUsageOpen: "View the last polish observation",
+    organizeUsageHeading: "Last polish process",
+    organizeUsageNote:
+      "First-token times start at stream drain; total excludes prechecks and the client round-trip.",
     settingsModelTitle: "Polish model",
     settingsModelHint:
       "Optional. By default polish follows the current session model and reasoning effort; overrides affect only this plugin's polish requests.",

@@ -9,7 +9,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/license-MIT-4c1?style=flat-square" alt="MIT" />
   <img src="https://img.shields.io/badge/node-%3E%3D24.22.3-4c1?style=flat-square&logo=nodedotjs&logoColor=white" alt="node" />
-  <img src="https://img.shields.io/badge/dsh-%5E0.3.0--rc.3-658EFF?style=flat-square" alt="dsh" />
+  <img src="https://img.shields.io/badge/dsh-%5E0.4.0--rc.1-658EFF?style=flat-square" alt="dsh" />
   <a href="https://github.com/deepseek-ai/deepseek-harness"><img src="https://img.shields.io/badge/powered_by_dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white" alt="powered by dsh" /></a>
 </p>
 
@@ -37,7 +37,7 @@
 
 本 fork 仅通过 [GitHub Releases](https://github.com/CodingRookie98/dsh-input-polish/releases) 分发，不发布到 npm。
 
-- **方式一（推荐）**：从 Releases 下载 `dsh-input-polish-0.2.0.tgz`，解压到本地目录后安装：
+- **方式一（推荐）**：从 Releases 下载 `dsh-input-polish-0.2.2.tgz`，解压到本地目录后安装：
 
   ```sh
   dsh plugin --profile web add file:<解压目录>
@@ -55,15 +55,15 @@
 
 - 组合包补丁会插入 `- id: dsh-plugin-shared`（`@jayyuen66/dsh-plugin-shared`）与 `- id: dsh-input-polish`（`dsh-input-polish`）。**`dsh-plugin-shared` 必须保持开启**：停用后客户端会失去 shared 组件供应，下一次页面加载会报 `missed the module table`。
 - **要求 Node.js `>=24.22.3`。** `engines.node` 是本包统一的下限；宿主能否启动仍由宿主自己的版本范围决定。
-- **要求宿主 `dsh` 在 `0.3.0-rc.3` 这条宿主线上或更晚。** 宿主只读 `engines.dsh`（`^0.3.0-rc.3`）并单独裁决，预发布参与比较；被拒的宿主需要显式担责的授权 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口随宿主发布滚动。
+- **要求宿主 `dsh` 在 `0.4.0-rc.1` 这条宿主线上或更晚。** 宿主只读 `engines.dsh`（`^0.4.0-rc.1`）并单独裁决，预发布参与比较；被拒的宿主需要显式担责的授权 `dsh plugin --profile <p> allow-version <pkg>@<ver> --dsh-version <exact> --accept-risk`。支持窗口随宿主发布滚动。
 - **随包发的内容**：`host.js`、`client.js`、`cordis.patch.yml`、`locale/`、`docs/`、`icon.svg`、`README.zh-CN.md`、`CHANGELOG.md` 与 `THIRD_PARTY_NOTICES.md`（另有 npm 总会附带的 `package.json`、`README.md` 与 `LICENSE`）。随包只发布润色运行期产物与文档。
 - **fork 来源**：基于上游 `@jayyuen66/dsh-dir-prep-organize` v0.1.20，commit `029213d13deb273210481bb7ae60ccb7bba65682`（MIT，作者 JayYuen）。`LICENSE` 保留上游 MIT 声明；详见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
 
 ### shared 版本钉版
 
-本包依赖 [`@jayyuen66/dsh-plugin-shared`](https://github.com/JayYuen666/dsh-plugin-shared)（上游作者 JayYuen 维护的第三方 MIT 共享库，不是 DeepSeek 官方包；经工作区 catalog 精确声明为 `0.3.6`，锁文件解析版本为 `0.3.6`），运行期导入 `./client` 与 `./tool`。如果 profile 用 `overrides` 把 shared 钉得更低，宿主可能启动失败并报 `N entries did not activate` 或 `does not provide an export named ...`；请不要把最终解析到的版本钉低。升级 shared 必须显式修改 catalog/锁文件，再跑 `pnpm run check` 并在真实页面复核润色与模型设置卡。去运行时依赖（仅保留开发/构建期依赖）的预案、触发时机与实施清单见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#共享依赖边界与去运行时依赖预案)。
+本包依赖 [`@jayyuen66/dsh-plugin-shared`](https://github.com/JayYuen666/dsh-plugin-shared)（上游作者 JayYuen 维护的第三方 MIT 共享库，不是 DeepSeek 官方包；经工作区 catalog 精确声明为 `0.3.9`，锁文件解析版本为 `0.3.9`），运行期导入 `./client` 与 `./tool`。如果 profile 用 `overrides` 把 shared 钉得更低，宿主可能启动失败并报 `N entries did not activate` 或 `does not provide an export named ...`；请不要把最终解析到的版本钉低。升级 shared 必须显式修改 catalog/锁文件，再跑 `pnpm run check` 并在真实页面复核润色与模型设置卡。去运行时依赖（仅保留开发/构建期依赖）的预案、触发时机与实施清单见 [docs/DETAIL.zh.md](docs/DETAIL.zh.md#共享依赖边界与去运行时依赖预案)。
 
-bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声明依赖，因此这一行加载的就是本 bundle 导入的那份。多个 bundle 插入同一包名的行时，`dsh.profile.bundles` 里排在最前的那个决定加载哪份；profile 自己的 `cordis.patch.yml` 里写同一包名的行则加载 profile 的那份。请让该行最终解析到的版本与本包钉住的 `0.3.6` 一致。
+bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声明依赖，因此这一行加载的就是本 bundle 导入的那份。多个 bundle 插入同一包名的行时，`dsh.profile.bundles` 里排在最前的那个决定加载哪份；profile 自己的 `cordis.patch.yml` 里写同一包名的行则加载 profile 的那份。请让该行最终解析到的版本与本包钉住的 `0.3.9` 一致。
 
 ## 确认它真的在工作
 
@@ -77,7 +77,7 @@ bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声
 - **不注册任何模型工具。** 宿主半硬注入 `settings`，从不碰工具注册表。没有 `organize_text` 这类工具。
 - **没有插件自建的 HTTP 路由。** 数据面是官方 Typert Remote 命名空间 `inputPolish` 的三个方法（`context`、`model`、`organize`），经宿主 `/api` 网关到达。认证、Host/DNS 重绑定/Origin 判据、签名浏览器会话 cookie 与 body 上限全归网关；本包不持有 CSRF token，也没有路由表。
 - **不加 CLI 子命令。**
-- **不提供用量面板或指标界面。** 用量观测仅在宿主进程内进行（有界内存 ring、按 provider/model 的累计计数，以及每次真实调用一行纯数值结构化日志）；没有新 UI、设置卡区块、Remote 方法、会话事件或持久存储。详见[用量观测](#用量观测仅宿主进程内部)。
+- **不提供独立用量面板或设置卡区块。** 观测数据留在宿主进程内存（有界 ring、按 provider/model 的累计计数、每次真实调用一行纯数值日志）；界面只在「润色」主键旁提供一枚信息图标：悬停显示上次读数摘要，点击展开最近一次成功调用的完整过程读数（思考首 token、正文首 token、总耗时、输入 tokens）。没有新增 Remote 方法、会话事件或持久存储。详见[用量与延迟观测](#用量与延迟观测)。
 - **不提供润色与模型设置卡之外的界面。** 不注册其他控件、菜单、设置页面或额外的 Remote 方法；模型设置卡只出现在 bundle 配置槽位。
 - **运行期不导入插件管理器。** 设置卡通过 `plugins.bundle.config` 槽位贡献；插件管理器（或该槽位）未挂载时设置卡自然缺席，润色仍沿用继承设置工作。
 - **样式表由宿主 renderer 管理。** 构建经 `ModuleLoader` 元数据注册样式，客户端入口不再向 `document.head` 追加 `<style>` 元素。
@@ -103,10 +103,12 @@ bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声
 
 每次真实润色调用都附加 `purpose: "input-polish"`，绝不传真实 `sessionId`；purpose 仅作辅助调用归因，不是缓存键。稳定的提示词布局改善了提供方前缀缓存的结构条件，但不保证缓存命中、费用节省或质量收益——真实路由行为仍未验证。
 
-## 用量观测（仅宿主进程内部）
+## 用量与延迟观测
 
-用量只在宿主进程内采集，用于建立基线；没有新 UI、设置卡区块、Remote 方法、会话事件、token-meter/会话投影或持久存储；`organize` 仍只返回重写正文（或错误），不带指标字段；内存状态随重载或重启清空。
+观测数据用于建立基线并在 UI 回显最近一次结果；不新增设置卡区块、Remote 方法、会话事件、token-meter/会话投影或持久存储，内存状态随重载或重启清空。
 
+- **首字延迟口径。** `drainStreamResult` 从开始排流起计时（紧接 `llm.stream` 调用之后），到首个非空 delta：`firstReasoningDeltaMs` 对应首个 `reasoning-delta`，`firstTextDeltaMs` 对应首个正文 `text-delta`；空串 delta 不算，未见对应 delta 时不写该字段（不是 0）。二者与 `durationMs` 一样都是宿主本地时钟的毫秒数；`durationMs` 从调用开始观察到结算。
+- **回执与 UI 读数。** `organize` 成功回执新增可选 `observation`：本次 `PolishUsageRecord`（与日志同形，仅数值/枚举字段，无正文与 sessionId；观察者缺席或旧宿主没有该字段）。客户端只读 `durationMs`、`firstTextDeltaMs`、`firstReasoningDeltaMs`、`promptTokens`，在「润色」主键旁显示一枚 info 信息图标（`details` / `summary`）：`title` 给出「上次润色：…」全句（悬停预览），`aria-label` 说明图标用途；点击展开弹层，显示「上次润色的过程信息」与各条完整读数（思考首 token / 正文首 token / 总耗时 / 输入 tokens）及口径脚注。图标默认收起，不占用模型选择器的横向空间；新一次点击开始即清空旧观测，失败不显示。
 - **保存什么。** 仅保留最后 **50** 条已结算记录的有界 FIFO ring、按 provider/model 分组的累计计数（实际调用数、成功调用数、`coveredCalls`、`ΣcacheReadTokens`、`ΣpromptTokens`、不可用原因与 outcome 计数），以及每次真实调用一行以固定前缀 `[dsh-input-polish] polish-usage` 开头的结构化 JSON 日志。日志只含数值/枚举字段，绝不含草稿、最近对话、目录摘要、模型输出、错误正文、凭据或 sessionId。
 - **严格口径。** 每次真实调用只在 `finally` 恰好结算一次，取 `finish` 前最后一条 `usage` 快照（覆盖而非累加）。`promptTokens` 只从精确来源推导（`totalTokens - outputTokens`，或总量缺失时显式 input/cache-read/cache-write 桶之和）；`cacheReadTokens` 必须显式存在。缺失值保持 `undefined`，绝不补 `0`：缺缓存读计数记为 `missing_cache_read`，不可用指标带上原因（`no_usage`、`invalid_usage`、`missing_cache_read`、`denominator_unavailable`、`inconsistent_total`、`zero_prompt`）而不是给出数字。
 - **聚合与覆盖率。** 只聚合 `outcome=ok` 且指标可用的调用，按 token 加权计算 `ΣcacheReadTokens / ΣpromptTokens`（不是各次百分比的平均值），按 provider/model 同时披露 `coveredCalls`、`successfulCalls` 以及不可用原因与 outcome 计数。覆盖率不是已存字段，而是由 `coveredCalls / successfulCalls` 推导的比率；低于 100% 时只能描述可用样本。即便指标可用，比率也只是提供方/适配器上报的缓存读取占 prompt token 比例，不是真实 KV 命中率、节省金额或净收益。当前 pi-ai 等适配器可能丢弃值为 0 的缓存字段，导致可用样本存在正向选择偏差；不可用样本不计作 0。真实路由的缓存命中、节省与质量影响均未验证。
@@ -137,7 +139,7 @@ bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声
 - **写回只能是整稿替换。** 润色经 `setDraft` 替换草稿；没有光标插入、没有局部编辑，也没有请求过期时的回退。请求期间用户继续编辑、切换会话、输入动作对象更换或进入提交期，都会让结果作废。
 - **润色对模型回答只能尽力而为。** finish reason 不是 `stop` 就整次失败；如果模型返回的是散文而不是重写结果，草稿会被那段散文替换——除非途中草稿或输入阶段变了，写回会被拒绝。
 - **信任顺序。** system 提示只放固定规则与单行会话 cwd，不随摘要、历史或草稿改变，逐字节不变。单条 user 消息内先放不可信的 `<data>` 围栏数据——目录摘要在前、最近对话在后——数据内嵌入的围栏标记会先被中和；随后是宿主固定的草稿标题，最后是原样草稿（不 trim、不转义）直至消息结尾。最近对话只收真实 `user`/`model` 来源的文本轮次，不收框架注入的消息。
-- **调用 purpose 与用量仅作诊断。** 每次调用都带 `purpose: "input-polish"` 且绝不传真实 `sessionId`；purpose 仅作辅助调用归因，不是缓存键。用量 ring 与计数只活在宿主内存中，重启即清空；数值日志行是唯一外部痕迹。观测到的比率是带覆盖率的、提供方上报的缓存读取占比，不是保证的命中率或节省。
+- **调用 purpose 与用量仅作诊断。** 每次调用都带 `purpose: "input-polish"` 且绝不传真实 `sessionId`；purpose 仅作辅助调用归因，不是缓存键。用量 ring 与计数只活在宿主内存中，重启即清空；数值日志行是唯一持久外部痕迹，按钮旁图标弹层里的读数只是最近一次结果。观测到的比率是带覆盖率的、提供方上报的缓存读取占比，不是保证的命中率或节省。
 
 ## 常见问题
 
@@ -145,6 +147,7 @@ bundle 顺序同样重要：本包的 patch 插入 `dsh-plugin-shared` 行并声
 |---|---|
 | 按了「润色」什么都没变 | 失败从不碰草稿；按钮错误态持续 4 秒，原因在 tooltip 里。常见成因：没有活动工作目录（`sessionId` 缺失或未知，且既没有活工作目录也没有 `header.cwd`）、没有模型选择、草稿为空、finish reason 不是 `stop`、撞上 `organizeTimeoutMs` 时限，或请求途中草稿/选择变了（结果被丢弃） |
 | 按钮是禁用的 | 输入框正在提交（`phase !== "plain"`）、宿主没有给出 `setDraft` 写回接口，或已有请求在途。tooltip 会写明原因 |
+| 按钮旁出现信息图标，悬停或点击后显示读数 | 这是最近一次成功润色的宿主侧观测：悬停显示摘要，点击信息图标展开「上次润色的过程信息」弹层（思考首 token、正文首 token、总耗时、输入 tokens 与口径脚注）。首 token 是开始排流到首个非空 `reasoning-delta` / `text-delta` 的毫秒数，总耗时是 `durationMs`（不含预检与前端往返），输入 tokens 是 `promptTokens`。默认收起，不挤压模型选择器；下一次点击开始就清空；旧宿主、观察者缺席或失败时不显示 |
 | 模型报上下文溢出 | 草稿与重写永不截断，但目录摘要封顶 64 KiB、最近对话按预算有界；提示词其余部分仍可能超过模型窗口，此时模型报错仍是反馈。精简草稿、调大最近对话预算、调低 `maxSnippetBytes`，或减少目录中参与摘要的内容 |
 | 模型看到的最近对话少了较早的轮次 | 最近对话有界：默认高水位 8 条 / 32 KiB，只有存在足够非保护记录可删时才会清到 16 KiB / 4 条的低水位目标，硬上限回退还可能删除受保护锚点之间的记录。固定省略/裁剪标注会标示被删减。可调 `maxRecentTurns`、`maxRecentTurnsBytes`、`maxRecentTurnBytes`；草稿永不裁剪 |
 | 大目录里的文件没有出现在摘要中 | 发给模型的目录摘要封顶固定 64 KiB（65,536 UTF-8 字节）并保留头部整行，靠后的条目可能装不下。`context` 回执与摘要片段上限（`maxSnippetBytes`、总量 2 MiB）不变。可缩小工作目录范围；64 KiB 摘要上限固定且不可配置 |
@@ -166,7 +169,7 @@ pnpm run check:ci       # 同一条链去掉 check:post（CI 跑的就是这条�
 node scripts/gates.mjs record --live  # 本地装配冒烟证据（真实启动宿主）
 ```
 
-- `pnpm run check` 是完整的本地门禁链。`check:pre` 只跑源码门（类型检查、oxlint、markdownlint、svglint、格式、依赖环、密钥等）；`check:post` 检查覆盖率与装配冒烟，其中装配证据需要真实宿主，在本地用 `record --live` 现场取证，所以 CI 走 `check:ci`。
+- `pnpm run check` 是完整的本地门禁链。`check:pre` 只跑源码门（类型检查、oxlint、markdownlint、SVG 校验、格式、依赖环、密钥等）；`check:post` 检查覆盖率与装配冒烟，其中装配证据需要真实宿主，在本地用 `record --live` 现场取证，所以 CI 走 `check:ci`。
 - 测试覆盖宿主半（`test/host.test.ts`）、客户端半（`test/client.test.ts`）、Remote 契约（`test/input-polish-remote.test.ts`）、两份构建产物（`test/build-host.test.ts`、`test/build-client.test.ts`）、文档资源（`test/docs-assets.test.ts`）、发布清单（`test/publish-manifest.test.ts`）以及集成/e2e 层。
 - `scripts/gates.mjs` 声明仓库门禁表（其中 `docsInclude: ["README.md", "README.zh-CN.md", "docs"]`）；`.gates/baseline.json` 是棘轮基线。
 - 本机工具目录（`.agents/`、`.agent-teams/`）不参加覆盖率与发布面扫描；源码覆盖率阈值与发布断言不变。

@@ -9,7 +9,7 @@
 import type { FinishReason, StreamChunk, TokenUsage } from "@deepseek-ai/dsh-llm";
 
 /** 记录格式版本（未来字段演化时用于日志消费方判别）。 */
-export const USAGE_SCHEMA_VERSION = 1;
+export const USAGE_SCHEMA_VERSION = 2;
 /** 进程内有界 ring 容量：仅保留最后 50 条已结算记录。 */
 export const USAGE_RING_LIMIT = 50;
 /** 默认用量日志的固定前缀（单行 JSON 紧随其后）。 */
@@ -72,7 +72,16 @@ export interface DrainResult {
   readonly usage: TokenUsage | undefined;
   readonly invalidUsage: boolean;
   readonly anomalies: StreamAnomalies;
+  /** 从开始排流到首个非空 text-delta 的毫秒数；没有正文 delta 时为 undefined。 */
+  readonly firstTextDeltaMs?: number;
+  /** 从开始排流到首个非空 reasoning-delta 的毫秒数；没有推理 delta 时为 undefined。 */
+  readonly firstReasoningDeltaMs?: number;
   readonly stop: DrainStop;
+}
+
+/** drainStreamResult 的可选时刻源；测试注入确定性时钟，生产默认 Date.now。 */
+export interface DrainStreamOptions {
+  readonly now?: () => number;
 }
 
 /** 上下文/预算诊断字段（全部数值或枚举，无正文）。 */
@@ -90,15 +99,17 @@ export interface PolishContextStats {
   readonly entriesSummaryTruncated?: boolean;
 }
 
-/** 一条完整结算的润色用量记录（仅内部观测/日志，不外露到 Remote）。 */
+/** 一条完整结算的润色用量记录（进程内观测/日志与 organize 回执摘要共用，只含数值与枚举）。 */
 export interface PolishUsageRecord extends PolishContextStats {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   readonly callId: number;
   readonly provider: string;
   readonly model: string;
   readonly reasoningEffort?: string;
   readonly startedAt: number;
   readonly durationMs: number;
+  readonly firstTextDeltaMs?: number;
+  readonly firstReasoningDeltaMs?: number;
   readonly outcome: PolishOutcome;
   readonly finishSeen: boolean;
   readonly finishKind?: string;
@@ -125,6 +136,8 @@ export interface PolishStreamObservation {
   readonly finishSeen: boolean;
   readonly finishKind: string | undefined;
   readonly anomalies: StreamAnomalies;
+  readonly firstTextDeltaMs?: number;
+  readonly firstReasoningDeltaMs?: number;
 }
 
 /** 一次调用的终态结算参数。 */
@@ -137,6 +150,8 @@ export interface PolishUsageSettlement {
 /** 单次调用观察句柄：settle 幂等（重复调用忽略）。 */
 export interface PolishUsageObservation {
   readonly settle: (settlement: PolishUsageSettlement) => void;
+  /** 已结算的记录（UsageMonitor 提供）；自定义观察者可省略，UI 观测摘要据此生成。 */
+  readonly record?: () => PolishUsageRecord | undefined;
 }
 
 /** runOrganize 的可选观察者入口；默认不传即无副作用。 */
@@ -372,6 +387,8 @@ interface DrainState {
   invalidUsage: boolean;
   usageAfterFinish: number;
   duplicateFinish: number;
+  firstTextDeltaMs: number | undefined;
+  firstReasoningDeltaMs: number | undefined;
 }
 
 function acceptUsageChunk(state: DrainState, rawUsage: unknown): void {
@@ -394,12 +411,26 @@ function acceptFinishChunk(state: DrainState, reason: FinishReason): void {
   state.finish = reason;
 }
 
+function withFirstDeltaMs(
+  mark: number | undefined,
+  text: string,
+  elapsed: () => number,
+): number | undefined {
+  return mark === undefined && text.length > 0 ? elapsed() : mark;
+}
+
 /**
  * 聚合流：text-delta 拼接文本；finish 前最后一条 usage 覆盖为新快照（绝不累加）；
  * finish 后到达的 usage 忽略并记 anomaly；重复 finish 保留旧"后者覆盖"语义并记 anomaly；
  * 流迭代抛出的原值装进 stop，由 drainStreamToText 原样重抛。
  */
-export async function drainStreamResult(stream: AsyncIterable<StreamChunk>): Promise<DrainResult> {
+export async function drainStreamResult(
+  stream: AsyncIterable<StreamChunk>,
+  options: DrainStreamOptions = {},
+): Promise<DrainResult> {
+  const now = options.now ?? Date.now;
+  const startedAt = now();
+  const elapsed = (): number => Math.max(0, now() - startedAt);
   const state: DrainState = {
     text: "",
     finish: undefined,
@@ -408,12 +439,21 @@ export async function drainStreamResult(stream: AsyncIterable<StreamChunk>): Pro
     invalidUsage: false,
     usageAfterFinish: 0,
     duplicateFinish: 0,
+    firstTextDeltaMs: undefined,
+    firstReasoningDeltaMs: undefined,
   };
   let stop: DrainStop = { kind: "completed" };
   try {
     for await (const chunk of stream) {
       if (chunk.type === "text-delta" && typeof chunk.text === "string") {
+        state.firstTextDeltaMs = withFirstDeltaMs(state.firstTextDeltaMs, chunk.text, elapsed);
         state.text += chunk.text;
+      } else if (chunk.type === "reasoning-delta" && typeof chunk.text === "string") {
+        state.firstReasoningDeltaMs = withFirstDeltaMs(
+          state.firstReasoningDeltaMs,
+          chunk.text,
+          elapsed,
+        );
       } else if (chunk.type === "usage") {
         acceptUsageChunk(state, chunk.usage);
       } else if (chunk.type === "finish") {
@@ -435,6 +475,10 @@ export async function drainStreamResult(stream: AsyncIterable<StreamChunk>): Pro
       usageAfterFinish: state.usageAfterFinish,
       duplicateFinish: state.duplicateFinish,
     },
+    ...(state.firstTextDeltaMs === undefined ? {} : { firstTextDeltaMs: state.firstTextDeltaMs }),
+    ...(state.firstReasoningDeltaMs === undefined
+      ? {}
+      : { firstReasoningDeltaMs: state.firstReasoningDeltaMs }),
     stop,
   };
 }
@@ -585,14 +629,16 @@ export class UsageMonitor implements PolishUsageObserver {
     this.nextCallId += 1;
     const startedAt = this.now();
     let settled = false;
+    let record: PolishUsageRecord | undefined;
     return {
       settle: (settlement: PolishUsageSettlement): void => {
         if (settled) {
           return;
         }
         settled = true;
-        this.recordSettlement(callId, startedAt, start, settlement);
+        record = this.recordSettlement(callId, startedAt, start, settlement);
       },
+      record: (): PolishUsageRecord | undefined => record,
     };
   }
 
@@ -628,7 +674,7 @@ export class UsageMonitor implements PolishUsageObserver {
     startedAt: number,
     start: PolishUsageStart,
     settlement: PolishUsageSettlement,
-  ): void {
+  ): PolishUsageRecord {
     const record = this.buildRecord(callId, startedAt, start, settlement);
     this.ring.push(record);
     this.aggregate(record);
@@ -638,6 +684,7 @@ export class UsageMonitor implements PolishUsageObserver {
       // gates-allow: sink 写入失败必须 fail-open，不改变润色结果或结算
       /* sink fail-open：观测写入失败不得改变润色结果或其它结算 */
     }
+    return record;
   }
 
   private buildRecord(
@@ -669,6 +716,12 @@ export class UsageMonitor implements PolishUsageObserver {
       ...(start.reasoningEffort === undefined ? {} : { reasoningEffort: start.reasoningEffort }),
       startedAt,
       durationMs: Math.max(0, this.now() - startedAt),
+      ...(stream.firstTextDeltaMs === undefined
+        ? {}
+        : { firstTextDeltaMs: stream.firstTextDeltaMs }),
+      ...(stream.firstReasoningDeltaMs === undefined
+        ? {}
+        : { firstReasoningDeltaMs: stream.firstReasoningDeltaMs }),
       outcome: settlement.outcome,
       finishSeen: stream.finishSeen,
       ...(finishKind === undefined ? {} : { finishKind }),

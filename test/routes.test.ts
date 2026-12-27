@@ -1240,7 +1240,7 @@ describe("apply 装配（settings 页面策略 + Typert Remote 注册）", () =>
 describe("organize 的 M1 用量观测接线", () => {
   const PROVIDER_DOWN = "provider 断了";
 
-  it("真实调用记录路由/effort/上下文统计，回执仍只有 ok/content，日志无敏感正文", async () => {
+  it("真实调用记录路由/effort/上下文统计，回执带本次 observation，日志无敏感正文", async () => {
     const monitor = new UsageMonitor({ now: () => 5000 });
     const usageLlm = {
       async *stream(): AsyncGenerator<StreamChunk> {
@@ -1284,18 +1284,25 @@ describe("organize 的 M1 用量观测接线", () => {
       sessionId: "s1",
       entriesSummary: summary,
     });
-    assert.deepEqual(Object.keys(body).toSorted(), ["content", "ok"]);
+    assert.deepEqual(Object.keys(body).toSorted(), ["content", "observation", "ok"]);
     assert.equal(body["ok"], true);
     assert.equal(body["content"], "已整理正文");
     const [record] = monitor.records();
     assert.ok(record);
-    assert.equal(record.schemaVersion, 1);
+    assert.deepEqual(body["observation"], record, "回执 observation 是本次结算记录的只读投影");
+    assert.equal(record.schemaVersion, 2);
     assert.equal(record.callId, 1);
     assert.equal(record.provider, "p");
     assert.equal(record.model, "m");
     assert.equal(record.reasoningEffort, "high");
     assert.equal(record.outcome, "ok");
     assert.equal(record.startedAt, 5000);
+    assert.equal(typeof record.firstTextDeltaMs, "number", "正文流首个 delta 的耗时已入日志记录");
+    assert.equal(
+      Object.hasOwn(record, "firstReasoningDeltaMs"),
+      false,
+      "未收到 reasoning delta 不虚构该字段",
+    );
     assert.deepEqual(record.usage, {
       inputTokens: 800,
       outputTokens: 200,

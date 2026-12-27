@@ -17,7 +17,7 @@ import { createInputPolishReader, INPUT_POLISH_DESCRIPTORS } from "../src/remote
 import { HOST_MESSAGES } from "../src/host-messages.ts";
 
 const PACKAGE_NAME = "dsh-input-polish";
-const SERVICE_KEY = `remote.${INPUT_POLISH_REMOTE_NAMESPACE}`;
+const SERVICE_KEY = `remote:${INPUT_POLISH_REMOTE_NAMESPACE}`;
 
 function depsOf(partial: Partial<RouteDeps> = {}): RouteDeps {
   return {
@@ -199,7 +199,7 @@ describe("输入框润色读取方法（官方 Typert Remote）", () => {
       return reader;
     });
     await Promise.all(
-      readers.map((reader) => assert.rejects(reader.context("s1"), /remote\.inputPolish 未提供/u)),
+      readers.map((reader) => assert.rejects(reader.context("s1"), /remote:inputPolish 未提供/u)),
     );
   });
 

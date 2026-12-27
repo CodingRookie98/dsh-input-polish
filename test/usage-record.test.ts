@@ -55,6 +55,7 @@ async function* nullChunkStream(): AsyncGenerator<StreamChunk> {
 
 const STOP = { type: "finish", reason: { kind: "stop" } } as const;
 const TEXT_DELTA = "text-delta";
+const REASONING_DELTA = "reasoning-delta";
 const ERROR_FINISH: FinishReason = {
   kind: "error",
   failure: { code: "RATE_LIMIT", message: "provider 429" },
@@ -89,7 +90,7 @@ function streamObservation(
 
 function placeholderRecord(callId: number): PolishUsageRecord {
   return {
-    schemaVersion: 1,
+    schemaVersion: USAGE_SCHEMA_VERSION,
     callId,
     provider: "p",
     model: "m",
@@ -464,6 +465,44 @@ describe("cacheMetric：严格口径与不可计算原因", () => {
 });
 
 describe("drainStreamResult：最后快照与异常观测", () => {
+  it("首个非空 reasoning/text delta 的耗时从排流开始计，只记第一次", async () => {
+    let clock = 1000;
+    async function* timed(): AsyncGenerator<StreamChunk> {
+      yield { type: TEXT_DELTA, index: 0, text: "" };
+      clock = 1010;
+      yield { type: REASONING_DELTA, index: 0, text: "想" };
+      clock = 1040;
+      yield { type: TEXT_DELTA, index: 0, text: "答" };
+      clock = 5000;
+      yield { type: REASONING_DELTA, index: 0, text: "再想" };
+      yield { type: TEXT_DELTA, index: 0, text: "再答" };
+      yield STOP;
+    }
+    const result = await drainStreamResult(timed(), { now: () => clock });
+    assert.equal(
+      result.firstReasoningDeltaMs,
+      10,
+      "空 text-delta 不算首字，首个推理 delta 计 10ms",
+    );
+    assert.equal(result.firstTextDeltaMs, 40, "首个非空正文 delta 计 40ms，后续不覆盖");
+    assert.equal(result.text, "答再答");
+  });
+
+  it("没有 delta 时不虚构首字耗时；时钟回退夹到 0", async () => {
+    const emptyResult = await drainStreamResult(streamOf([]));
+    assert.equal(emptyResult.firstTextDeltaMs, undefined);
+    assert.equal(emptyResult.firstReasoningDeltaMs, undefined);
+
+    let clock = 500;
+    async function* backwards(): AsyncGenerator<StreamChunk> {
+      clock = 400;
+      yield { type: TEXT_DELTA, index: 0, text: "答" };
+    }
+    const result = await drainStreamResult(backwards(), { now: () => clock });
+    assert.equal(result.firstTextDeltaMs, 0, "时钟回退按 0 夹住");
+    assert.equal(result.firstReasoningDeltaMs, undefined);
+  });
+
   it("usage 只在 finish 前以最后一条覆盖（不累加），显式 0 保留", async () => {
     const result = await drainStreamResult(
       streamOf([
@@ -657,10 +696,15 @@ describe("用量 monitor：结算幂等、分组累计与 reset", () => {
       reasoningEffort: "high",
       contextStats: FULL_CONTEXT_STATS,
     });
+    assert.equal(success.record?.(), undefined, "settle 前没有可读记录");
     now = 1250;
     success.settle({
       outcome: "ok",
-      stream: streamObservation({ usage: USAGE_A }),
+      stream: streamObservation({
+        usage: USAGE_A,
+        firstReasoningDeltaMs: 60,
+        firstTextDeltaMs: 200,
+      }),
     });
     const failure = monitor.begin({
       provider: "deepseek",
@@ -686,6 +730,9 @@ describe("用量 monitor：结算幂等、分组累计与 reset", () => {
     assert.equal(okRecord.reasoningEffort, "high");
     assert.equal(okRecord.startedAt, 1000);
     assert.equal(okRecord.durationMs, 250);
+    assert.equal(okRecord.firstReasoningDeltaMs, 60);
+    assert.equal(okRecord.firstTextDeltaMs, 200);
+    assert.equal(success.record?.(), okRecord, "settle 后句柄交回本次记录，不串到别的调用");
     assert.equal(okRecord.outcome, "ok");
     assert.deepEqual(okRecord.usage, USAGE_A);
     assert.equal(okRecord.invalidUsage, false);

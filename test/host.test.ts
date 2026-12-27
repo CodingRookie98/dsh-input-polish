@@ -1195,6 +1195,7 @@ describe("runOrganize 路由 purpose 与可选观察者", () => {
         type: "usage",
         usage: { inputTokens: 10, outputTokens: 2, cacheReadTokens: 1, totalTokens: 12 },
       },
+      { type: "reasoning-delta", index: 0, text: "先想" },
       { type: TEXT_DELTA, index: 0, text: "整理" },
       {
         type: "usage",
@@ -1220,6 +1221,7 @@ describe("runOrganize 路由 purpose 与可选观察者", () => {
     assert.equal(result.content, "整理");
     assert.equal(starts.length, 1);
     assert.deepEqual(starts.at(0), { provider: "p", model: "m", reasoningEffort: "low" });
+    assert.equal("observation" in result, false, "无 record 句柄的观察者不虚构回执观测");
     assert.equal(settlements.length, 1);
     const [settlement] = settlements;
     assert.ok(settlement);
@@ -1232,6 +1234,14 @@ describe("runOrganize 路由 purpose 与可选观察者", () => {
     assert.equal(settlement.stream.finishSeen, true);
     assert.equal(settlement.stream.finishKind, "stop");
     assert.equal(settlement.stream.invalidUsage, false);
+    assert.ok(
+      typeof settlement.stream.firstTextDeltaMs === "number" &&
+        settlement.stream.firstTextDeltaMs >= 0,
+    );
+    assert.ok(
+      typeof settlement.stream.firstReasoningDeltaMs === "number" &&
+        settlement.stream.firstReasoningDeltaMs >= 0,
+    );
     assert.deepEqual(settlement.stream.anomalies, { usageAfterFinish: 0, duplicateFinish: 0 });
   });
 

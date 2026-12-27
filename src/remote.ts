@@ -8,7 +8,12 @@ import type {
   RemoteResult,
   TypertCodec,
 } from "@deepseek-ai/dsh-typert-protocol";
-import { isRecord, parseOrThrow, remoteMounterOf } from "@jayyuen66/dsh-plugin-shared/client";
+import {
+  isRecord,
+  parseOrThrow,
+  remoteMounterOf,
+  remoteServiceKey,
+} from "@jayyuen66/dsh-plugin-shared/client";
 import type { RemoteHost, RemoteMounter } from "@jayyuen66/dsh-plugin-shared/client";
 import { z } from "zod";
 
@@ -18,7 +23,7 @@ import { z } from "zod";
  *  不能 import host.ts，所以这一枚字面量必然有两份。两边取值必须一致：写岔了的表现是
  *  网关挂上的是 A、报错文案说的是 B，而没有任何运行期信号。 */
 export const INPUT_POLISH_NAMESPACE = "inputPolish";
-const INPUT_POLISH_SERVICE_KEY = `remote.${INPUT_POLISH_NAMESPACE}`;
+const INPUT_POLISH_SERVICE_KEY = remoteServiceKey(INPUT_POLISH_NAMESPACE);
 const PACKAGE_NAME = "dsh-input-polish";
 
 /** strict codec 的统一出口：失败交给 zod 的 `prettifyError`，读到的是一份带字段路径的说明。 */

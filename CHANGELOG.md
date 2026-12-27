@@ -4,6 +4,24 @@
 [语义化版本](https://semver.org/lang/zh-CN/)。最新版本在最上。这里的偏离是刻意的：版本标题
 不写发布日期，各版发布时间以 npm registry 为准（`npm view <包名> time` 取得到）。
 
+## 0.2.2
+
+### 润色延迟观测（日志 + UI）
+
+#### Added
+
+- **首字延迟进入用量记录与日志。** `drainStreamResult` 从开始排流计时首个非空 `reasoning-delta`（`firstReasoningDeltaMs`）与首个非空正文 `text-delta`（`firstTextDeltaMs`）；空串 delta 不计，未见对应 delta 不写 0。两字段进入 `PolishUsageRecord` 与 `polish-usage` 单行日志；`USAGE_SCHEMA_VERSION` 升为 2，`durationMs` 与既有 token/预算统计不变。
+- **`organize` 成功回执带可选 `observation` 与按钮旁观测入口。** 提供 `record()` 的观察者在结算后交回本次 `PolishUsageRecord`，成功回执带 `observation`（自定义观察者或旧宿主可缺席）；客户端只解析其中 `durationMs`、`firstTextDeltaMs`、`firstReasoningDeltaMs`、`promptTokens`，在润色主键旁渲染 info 图标（`details/summary`）：`title` 为「上次润色：…」全句（悬停预览），点击展开弹层显示「上次润色的过程信息」、各条完整读数（思考首 token / 正文首 token / 总耗时 / 输入 tokens）及口径脚注，默认收起不占位。新一次点击开始即清空旧观测，失败不显示；没有新增 Remote 方法、设置卡区块或持久存储。
+
+#### Changed
+
+- **宿主线前移到 DSH `0.4.0-rc.1`。** `engines.dsh` 与 `@deepseek-ai/dsh-*` peer 统一为 `^0.4.0-rc.1`，devDependencies 整族精确钉到 `0.4.0-rc.1`；同期底座对齐 `@deepseek-ai/cordis` 4.3.0、`cosmokit` 1.11.0、`schemastery` 3.21.0，shared 经 catalog 精确升到 `0.3.9`。客户端读取 Typert 关联网关的服务键随 DSH 0.4 从 `remote.<namespace>` 迁到 `remote:<namespace>`（改用 shared 的 `remoteServiceKey`），两份 README 与 DETAIL 的宿主窗口/依赖钉版同步。门禁的 SVG 校验随 shared 0.3.9 从 `svglint` 换成 `fast-xml-parser` 探针，devDependencies/catalog 同步替换；`.gates/baseline.json` 的 pnpm-lock 摘要按新锁文件重算。
+- **观测读数改为图标弹层；版本升到 0.2.2。** 内联文本读数会压缩输入框右侧的模型选择信息并被省略号截断；现改为润色主键旁的小信息图标（悬停原生 `title`，点击展开 `details` 弹层）。同时把 `package.json` 版本从 0.2.0 升到 0.2.2，让插件详情页显示新版本。
+
+#### Docs
+
+- README 与 DETAIL 双语同步首字口径、`observation` 回执字段、按钮旁信息图标弹层与 schema v2；更正原先“无 UI 指标 / 回执不带指标”的表述。两份 README 的安装资产名同步为 `dsh-input-polish-0.2.2.tgz`。
+
 ## 0.2.0
 
 ### 润色链路缓存就绪与用量观测

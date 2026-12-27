@@ -54,6 +54,15 @@ export interface OrganizeResponse {
   ok: boolean;
   error?: string;
   content?: string;
+  /** 刚结束的那次调用的延迟摘要；旧宿主或自定义观察者可缺席。 */
+  observation?: OrganizeObservation;
+}
+
+export interface OrganizeObservation {
+  durationMs: number;
+  firstTextDeltaMs?: number;
+  firstReasoningDeltaMs?: number;
+  promptTokens?: number;
 }
 
 interface ModelResponse {
@@ -79,6 +88,11 @@ function parseDirEntry(raw: unknown): DirEntryView {
 function optionalString(rec: Record<string, unknown>, key: string): string | undefined {
   const value = rec[key];
   return typeof value === "string" ? value : undefined;
+}
+
+function optionalNonNegativeInteger(rec: Record<string, unknown>, key: string): number | undefined {
+  const value = rec[key];
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
 }
 
 /** 有值才铺开成对象成员；无值时铺 `{}`，于是「缺席」与「显式 undefined」在形状上一致。
@@ -118,12 +132,32 @@ function parseModelResponse(raw: unknown): ModelResponse {
   };
 }
 
+function parseOrganizeObservation(raw: unknown): OrganizeObservation | undefined {
+  const rec = isRecord(raw) ? raw : {};
+  const durationMs = optionalNonNegativeInteger(rec, "durationMs");
+  let result: OrganizeObservation | undefined;
+  if (durationMs !== undefined) {
+    const firstTextDeltaMs = optionalNonNegativeInteger(rec, "firstTextDeltaMs");
+    const firstReasoningDeltaMs = optionalNonNegativeInteger(rec, "firstReasoningDeltaMs");
+    const promptTokens = optionalNonNegativeInteger(rec, "promptTokens");
+    result = {
+      durationMs,
+      ...(firstTextDeltaMs === undefined ? {} : { firstTextDeltaMs }),
+      ...(firstReasoningDeltaMs === undefined ? {} : { firstReasoningDeltaMs }),
+      ...(promptTokens === undefined ? {} : { promptTokens }),
+    };
+  }
+  return result;
+}
+
 export function parseOrganizeResponse(raw: unknown): OrganizeResponse {
   const rec = isRecord(raw) ? raw : {};
+  const observation = parseOrganizeObservation(rec["observation"]);
   return {
     ok: rec["ok"] === true,
     ...spreadIfDefined(optionalString(rec, "error"), "error"),
     ...spreadIfDefined(optionalString(rec, "content"), "content"),
+    ...(observation === undefined ? {} : { observation }),
   };
 }
 
@@ -215,7 +249,7 @@ async function requestOrganize(args: {
   prompt: string;
   sessionId: string;
   timeoutMs: number;
-}): Promise<string> {
+}): Promise<OrganizeResponse & { content: string }> {
   const { ctxRes, prompt, sessionId, timeoutMs } = args;
   const entriesSummary = formatContextSummary(ctxRes);
   const organized = await within(
@@ -232,7 +266,7 @@ async function requestOrganize(args: {
       ? new LocalizedOrganizeError("organizeErrUnknown")
       : new Error(orgRes.error);
   }
-  return orgRes.content;
+  return { ...orgRes, content: orgRes.content };
 }
 
 async function runOrganizeFlow(args: {
@@ -240,7 +274,7 @@ async function runOrganizeFlow(args: {
   sessionId: string;
   timeoutMs: number;
   unknownReason: string;
-}): Promise<string> {
+}): Promise<OrganizeResponse & { content: string }> {
   const reader = requireReader();
   const [ctxRaw, modelRaw] = await Promise.all([
     within(reader.context(args.sessionId), REMOTE_TIMEOUT_MS),
@@ -363,6 +397,23 @@ function FailIcon(): ReactNode {
   );
 }
 
+function InfoIcon(): ReactNode {
+  return createElement(
+    "svg",
+    { width: 14, height: 14, viewBox: "0 0 14 14", "aria-hidden": true },
+    createElement("circle", {
+      cx: 7,
+      cy: 7,
+      // oxlint-disable-next-line eslint/id-length -- SVG 圆的半径属性名固定是 r
+      r: 5.5,
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.5,
+    }),
+    createElement("path", svgPathProps("M7 6.3v3.2M7 4.1v.4")),
+  );
+}
+
 // ── 容器（槽 occupant，收 standard kit props）─────────────────────────────
 
 type OrganizeRun = () => Promise<void>;
@@ -378,6 +429,7 @@ interface OrganizeRunArgs {
   readonly timeoutMs: number;
   readonly setLoading: (value: boolean) => void;
   readonly setFailed: (value: string | undefined) => void;
+  readonly setObservation: (value: OrganizeObservation | undefined) => void;
   readonly flashTimer: RefObject<ReturnType<typeof setTimeout> | null>;
   readonly writeDraft: (content: string) => void;
 }
@@ -393,6 +445,7 @@ async function runOrganizeClick(args: OrganizeRunArgs): Promise<void> {
     timeoutMs,
     setLoading,
     setFailed,
+    setObservation,
     flashTimer,
     writeDraft,
   } = args;
@@ -406,8 +459,9 @@ async function runOrganizeClick(args: OrganizeRunArgs): Promise<void> {
   const mySeq = seq.current;
   setLoading(true);
   setFailed(undefined);
+  setObservation(undefined);
   try {
-    const content = await runOrganizeFlow({
+    const result = await runOrganizeFlow({
       prompt,
       sessionId,
       timeoutMs,
@@ -416,7 +470,8 @@ async function runOrganizeClick(args: OrganizeRunArgs): Promise<void> {
     if (seq.current !== mySeq) {
       return;
     }
-    writeDraft(content);
+    writeDraft(result.content);
+    setObservation(result.observation);
   } catch (error) {
     if (seq.current !== mySeq) {
       return;
@@ -438,6 +493,84 @@ async function runOrganizeClick(args: OrganizeRunArgs): Promise<void> {
       setLoading(false);
     }
   }
+}
+
+/** 毫秒数转紧凑可读文案：<1s 用 ms，<60s 用 s，再长用 m；只用于 UI 观测读数。 */
+export function formatObservationMs(ms: number): string {
+  if (ms < 1000) {
+    return `${Math.round(ms)}ms`;
+  }
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds < 60) {
+    return `${(ms / 1000).toFixed(1)}s`;
+  }
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds === 0 ? `${minutes}m` : `${minutes}m ${seconds}s`;
+}
+
+/** 上次成功润色的观测读数：弹层逐行文本、拼接摘要与悬停 title（「上次润色：…」）。 */
+export function observationTextOf(
+  observation: OrganizeObservation,
+  t: Translate,
+): { text: string; title: string; lines: readonly string[] } {
+  const parts: string[] = [];
+  if (observation.firstReasoningDeltaMs !== undefined) {
+    parts.push(
+      t("organizeUsageFirstReasoning", {
+        ms: formatObservationMs(observation.firstReasoningDeltaMs),
+      }),
+    );
+  }
+  if (observation.firstTextDeltaMs !== undefined) {
+    parts.push(
+      t("organizeUsageFirstText", { ms: formatObservationMs(observation.firstTextDeltaMs) }),
+    );
+  }
+  parts.push(t("organizeUsageTotal", { ms: formatObservationMs(observation.durationMs) }));
+  if (observation.promptTokens !== undefined) {
+    parts.push(t("organizeUsageInputTokens", { tokens: String(observation.promptTokens) }));
+  }
+  const text = parts.join(" · ");
+  return { text, title: t("organizeUsageTitle", { text }), lines: parts };
+}
+
+/** 按钮旁的观测入口：info 图标（summary 的 title 悬停预览）+ 点击展开的过程弹层。 */
+function createUsageReadout(observation: OrganizeObservation, t: Translate): ReactNode {
+  const usage = observationTextOf(observation, t);
+  const lines = usage.lines.map((line, index) =>
+    createElement("span", { className: "dpi-usage-line", key: `usage-${String(index)}` }, line),
+  );
+  const heading = createElement(
+    "span",
+    { className: "dpi-usage-heading" },
+    t("organizeUsageHeading"),
+  );
+  const note = createElement("span", { className: "dpi-usage-note" }, t("organizeUsageNote"));
+  const panel = createElement(
+    "span",
+    { className: "dpi-usage-panel", "data-field": "dpi-usage-panel" },
+    heading,
+    ...lines,
+    note,
+  );
+  const icon = createElement(InfoIcon);
+  const summary = createElement(
+    "summary",
+    {
+      className: "dpi-usage-trigger",
+      "data-field": "dpi-usage-trigger",
+      title: usage.title,
+      "aria-label": t("organizeUsageOpen"),
+    },
+    icon,
+  );
+  return createElement(
+    "details",
+    { className: "dpi-usage", "data-field": "dpi-usage" },
+    summary,
+    panel,
+  );
 }
 
 interface OrganizeUIView {
@@ -501,6 +634,7 @@ function createOrganizeButton(): (props: KitProps) => ReactNode {
   return function OrganizeButton(props: KitProps): ReactNode {
     const [loading, setLoading] = useState(false);
     const [failed, setFailed] = useState<string | undefined>(undefined);
+    const [observation, setObservation] = useState<OrganizeObservation | undefined>(undefined);
     const seq = useRef(0);
     const inFlight = useRef(false);
     const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -542,6 +676,7 @@ function createOrganizeButton(): (props: KitProps) => ReactNode {
           timeoutMs: organizeFetchTimeoutMs(snap.organizeTimeoutMs),
           setLoading,
           setFailed,
+          setObservation,
           flashTimer,
           writeDraft: (content: string): void => {
             writeBack.commit(content, ticket);
@@ -578,7 +713,8 @@ function createOrganizeButton(): (props: KitProps) => ReactNode {
       canWrite,
       onRun: handleOrganize,
     };
-    return createElement("span", { className: "dpi-wrap" }, createOrganizeMainButton(ui));
+    const usage = observation === undefined ? undefined : createUsageReadout(observation, props.t);
+    return createElement("span", { className: "dpi-wrap" }, createOrganizeMainButton(ui), usage);
   };
 }
 
@@ -586,7 +722,7 @@ function createOrganizeButton(): (props: KitProps) => ReactNode {
 
 export interface ClientCtx {
   effect: Context["effect"];
-  /** 官方的反射接口：远端命名空间经 `get("remote.<namespace>", false)` 直接取出来，不建立 inject 依赖（缺席只少一栏数据）。 */
+  /** 官方的反射接口：远端命名空间经 `get("remote:<namespace>", false)` 直接取出来，不建立 inject 依赖（缺席只少一栏数据）。 */
   get: Context["get"];
   slots: Pick<SlotRegistry, "inject" | "register">;
   configForms: {

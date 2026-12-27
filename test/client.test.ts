@@ -20,7 +20,9 @@ import {
   BUNDLE_PKG,
   apply as clientApply,
   formatContextSummary,
+  formatObservationMs,
   inject as clientInject,
+  observationTextOf,
   organizeStore,
   parseContextResponse,
   parseOrganizeResponse,
@@ -516,12 +518,12 @@ function makeCtx(
           ? undefined
           : { $mount: async (): Promise<undefined> => undefined };
       }
-      if (name === "remote.models") {
+      if (name === "remote:models") {
         return options.remote === "missing" || options.catalog === "missing"
           ? undefined
           : { catalog: async () => ({ ok: true, value: DEFAULT_CATALOG }) };
       }
-      return name === "remote.inputPolish" ? remoteNamespace() : undefined;
+      return name === "remote:inputPolish" ? remoteNamespace() : undefined;
     },
     locale: {
       register(ns, dicts) {
@@ -1021,6 +1023,65 @@ describe("wire 响应解析器", () => {
       error: "超限",
     });
     assert.deepEqual(parseOrganizeResponse("坏回执"), { ok: false });
+    assert.deepEqual(
+      parseOrganizeResponse({
+        ok: true,
+        content: "正文",
+        observation: {
+          durationMs: 1234,
+          firstTextDeltaMs: 800,
+          firstReasoningDeltaMs: 200,
+          promptTokens: 4321,
+          sessionId: "绝不透传",
+        },
+      }),
+      {
+        ok: true,
+        content: "正文",
+        observation: {
+          durationMs: 1234,
+          firstTextDeltaMs: 800,
+          firstReasoningDeltaMs: 200,
+          promptTokens: 4321,
+        },
+      },
+      "observation 只挑可用的数值字段",
+    );
+    assert.deepEqual(
+      parseOrganizeResponse({ ok: true, content: "正文", observation: { durationMs: -1 } }),
+      { ok: true, content: "正文" },
+      "没有合法 durationMs 的 observation 整体丢弃",
+    );
+    assert.deepEqual(
+      parseOrganizeResponse({
+        ok: true,
+        content: "正文",
+        observation: { durationMs: 5, firstTextDeltaMs: -1, promptTokens: "x" },
+      }),
+      { ok: true, content: "正文", observation: { durationMs: 5 } },
+      "非法可选数值字段被丢掉，合法字段仍可显示",
+    );
+    assert.deepEqual(
+      parseOrganizeResponse({
+        ok: true,
+        content: "正文",
+        observation: {
+          durationMs: 5,
+          firstTextDeltaMs: 0.5,
+          firstReasoningDeltaMs: 1e30,
+          promptTokens: Number.MAX_SAFE_INTEGER + 1,
+        },
+      }),
+      { ok: true, content: "正文", observation: { durationMs: 5 } },
+      "非安全整数或分数不进入 UI 观测，避免渲染巨大/非计数读数",
+    );
+    for (const durationMs of [0.5, 1e30, Number.POSITIVE_INFINITY, Number.NaN]) {
+      assert.deepEqual(
+        parseOrganizeResponse({ ok: true, content: "正文", observation: { durationMs } }),
+        { ok: true, content: "正文" },
+        "不合法 durationMs 整体丢弃",
+      );
+    }
   });
 });
 
@@ -1286,6 +1347,27 @@ describe("inject 声明与装配", () => {
 
 // ── 润色按钮 ────────────────────────────────────────────────────────────────
 
+describe("观测读数格式化", () => {
+  it("毫秒读数在 ms/s/m 之间切换，并避免 60s 进位残留", () => {
+    assert.equal(formatObservationMs(0), "0ms");
+    assert.equal(formatObservationMs(999), "999ms");
+    assert.equal(formatObservationMs(1000), "1.0s");
+    assert.equal(formatObservationMs(3456), "3.5s");
+    assert.equal(formatObservationMs(59_440), "59.4s");
+    assert.equal(formatObservationMs(59_960), "1m");
+    assert.equal(formatObservationMs(65_200), "1m 5s");
+    assert.equal(formatObservationMs(120_000), "2m");
+  });
+
+  it("无可显示首字时只显示可得片段", () => {
+    assert.deepEqual(observationTextOf({ durationMs: 700 }, tZh), {
+      text: "总耗时 700ms",
+      title: "上次润色：总耗时 700ms",
+      lines: ["总耗时 700ms"],
+    });
+  });
+});
+
 describe("润色按钮（OrganizeButton）", () => {
   beforeEach(domFixtureSetup);
 
@@ -1318,6 +1400,87 @@ describe("润色按钮（OrganizeButton）", () => {
       tZh("organizeIdleTitle"),
       "成功后按钮回到空闲态",
     );
+    assert.equal(byField("dpi-usage"), null, "旧宿主回执没有 observation 时不显示读数");
+  });
+
+  it("成功回执带 observation → 按钮旁 info 图标，hover title 与点击弹层显示完整读数，下一次点击清空", async () => {
+    stubOrganizeOk({
+      ok: true,
+      content: "整理后的要求",
+      observation: {
+        durationMs: 3456,
+        firstTextDeltaMs: 789,
+        firstReasoningDeltaMs: 321,
+        promptTokens: 1234,
+      },
+    });
+    const { organize } = mountAll();
+    await mount(React.createElement(organize, kitProps()));
+    assert.equal(byField("dpi-usage"), null, "未有观测时不渲染读数");
+    await press(buttonByField(FIELD_ORGANIZE_BTN));
+    const usage = byField("dpi-usage");
+    assert.ok(usage, "成功后出现观测控件");
+    assert.equal(usage.tagName, "DETAILS");
+    assert.equal((usage as HTMLDetailsElement).open, false, "默认收起，不占输入区版面");
+    const trigger = byField("dpi-usage-trigger");
+    assert.ok(trigger, "存在查看观测的图标按钮");
+    assert.equal(trigger.tagName, "SUMMARY");
+    const expectedText = "思考首 token 321ms · 正文首 token 789ms · 总耗时 3.5s · 输入 1234 tokens";
+    assert.equal(trigger.title, `上次润色：${expectedText}`);
+    assert.equal(trigger.getAttribute("aria-label"), tZh("organizeUsageOpen"));
+    assert.equal(
+      textOf(buttonByField(FIELD_ORGANIZE_BTN)),
+      tZh("organizeIdle"),
+      "主按钮不再附带内联读数",
+    );
+    const panel = byField("dpi-usage-panel");
+    assert.ok(panel);
+    assert.match(textOf(panel), /上次润色的过程信息/u);
+    for (const line of [
+      "思考首 token 321ms",
+      "正文首 token 789ms",
+      "总耗时 3.5s",
+      "输入 1234 tokens",
+      tZh("organizeUsageNote"),
+    ]) {
+      assert.equal(textOf(panel).includes(line), true, `弹层包含完整读数：${line}`);
+    }
+    await press(trigger);
+    assert.equal((usage as HTMLDetailsElement).open, true, "点击图标展开完整过程信息");
+    await press(trigger);
+    assert.equal((usage as HTMLDetailsElement).open, false, "再次点击收起");
+    assert.equal(writes.at(-1), "整理后的要求");
+    stubFetch((url) =>
+      url.startsWith(ORGANIZE_URL)
+        ? { body: { ok: false, error: "模型不可用" } }
+        : { body: { ok: true, cwd: "/w", entries: [], provider: "p", model: "m" } },
+    );
+    await press(buttonByField(FIELD_ORGANIZE_BTN));
+    assert.equal(byField("dpi-usage"), null, "新一次点击开始就清空旧读数");
+    assert.match(buttonByField(FIELD_ORGANIZE_BTN)?.title ?? "", /模型不可用/u);
+  });
+
+  it("英文界面也显示本地化的上次润色观测弹层", async () => {
+    stubOrganizeOk({
+      ok: true,
+      content: "polished",
+      observation: { durationMs: 1300, firstTextDeltaMs: 600, promptTokens: 12 },
+    });
+    const { organize } = mountAll(undefined, tEn);
+    await mount(React.createElement(organize, kitProps()));
+    await press(buttonByField(FIELD_ORGANIZE_BTN));
+    const trigger = byField("dpi-usage-trigger");
+    const panel = byField("dpi-usage-panel");
+    assert.ok(trigger);
+    assert.ok(panel);
+    assert.match(trigger.title, /^Last polish: /u);
+    assert.equal(trigger.getAttribute("aria-label"), tEn("organizeUsageOpen"));
+    assert.equal(textOf(panel).includes(tEn("organizeUsageHeading")), true);
+    assert.equal(textOf(panel).includes("first text token 600ms"), true);
+    assert.equal(textOf(panel).includes("total 1.3s"), true);
+    assert.equal(textOf(panel).includes("input 12 tokens"), true);
+    assert.equal(textOf(panel).includes(tEn("organizeUsageNote")), true);
+    assert.doesNotMatch(textOf(panel), /\p{Script=Han}/u, "英文弹层不混中文");
   });
 
   it("失败：host 回 ok:false → 输入框保持原值并显示失败态（4 秒后回常态）", async () => {
@@ -2121,7 +2284,7 @@ describe("模型目录读取（model-catalog）", () => {
         };
       },
     });
-    assert.deepEqual(asked, [["remote.models", false]]);
+    assert.deepEqual(asked, [["remote:models", false]]);
     assert.equal(okState.status, "ready");
     assert.equal(okState.partial, undefined);
     assert.equal(okState.options[0]?.label, "p · m");
@@ -2634,6 +2797,8 @@ describe("client-styles", () => {
     assert.match(CARD_STYLES, /\.dpi-btn\{/u);
     assert.match(CARD_STYLES, /\.dpi-spin\{/u);
     assert.match(CARD_STYLES, /\.dpi-wrap\{/u);
+    assert.match(CARD_STYLES, /\.dpi-usage-trigger\{/u);
+    assert.match(CARD_STYLES, /\.dpi-usage\[open\] \.dpi-usage-panel\{/u);
     assert.match(CARD_STYLES, /\.dpi-settings-feedback\{/u);
     assert.match(CARD_STYLES, /\.dpi-settings-retry\{/u);
     for (const stale of [".dpic-", ".dpi-caret", ".dpi-polish-menu", ".dpi-split"]) {

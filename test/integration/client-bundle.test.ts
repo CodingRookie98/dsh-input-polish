@@ -26,6 +26,10 @@ const pkgDir = path.join(import.meta.dirname, "..", "..");
 const SHARED_CLIENT = "@jayyuen66/dsh-plugin-shared/client";
 const REACT_DOM = "react-dom";
 const REACT_DOM_CLIENT = "react-dom/client";
+/** shared `./client` 供应行的最小替身：产物在模块求值期就要用它计算远程服务键。 */
+const SHARED_CLIENT_STUB = {
+  remoteServiceKey: (namespace: string): string => `remote:${namespace}`,
+};
 // oxfmt-ignore
 const PKG_NAME = (
   // type-escape: JSON.parse 回 any 且本仓禁 any，package.json 只有运行期形状；取 name 与产物里的模块表键比对，抄字面量测不到改名
@@ -86,8 +90,9 @@ async function materialize(): Promise<Record<string, unknown>> {
       return {};
     }
     if (specifier === SHARED_CLIENT) {
-      // 本用例只物化入口导出，不调用 apply；shared 的组件/工具函数在模块装载时只做绑定。
-      return {};
+      // 本用例只物化入口导出，不调用 apply；shared 的组件/工具函数在模块装载时只做绑定，
+      // 只有服务键辅助函数会在模块求值期被真正调用。
+      return SHARED_CLIENT_STUB;
     }
     throw new Error(`宿主的模块表面给不出这份说明符：${specifier}`);
   });
@@ -135,7 +140,7 @@ describe("发布产物 client.js 的装载", () => {
         return {};
       }
       if (specifier === SHARED_CLIENT) {
-        return {};
+        return SHARED_CLIENT_STUB;
       }
       throw new Error(`宿主的模块表面给不出这份说明符：${specifier}`);
     });

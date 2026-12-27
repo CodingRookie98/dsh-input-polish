@@ -3,7 +3,7 @@
 // DSH 的 `models.catalog()` 返回 provider 分组、模型与推理强度；本文件只做运行时
 // 形状收窄，把可选值整理成设置卡直接可用的一维选项。remote 是可选服务：没有它、
 // 目录不可用或调用失败时设置卡仍可把模型恢复为「跟随会话」，只是不能列出新模型。
-import { errorText, isRecord } from "@jayyuen66/dsh-plugin-shared/client";
+import { errorText, isRecord, remoteServiceKey } from "@jayyuen66/dsh-plugin-shared/client";
 
 export interface ModelEffortOption {
   readonly id: string;
@@ -29,11 +29,11 @@ export interface ModelCatalogState {
   readonly error?: string;
 }
 
-/** 只依赖 `ctx.get("remote.models", false)` 的结构面：不新增客户端包依赖。
+/** 只依赖 `ctx.get(remoteServiceKey("models"), false)` 的结构面：不新增客户端包依赖。
  *
- * 远端命名空间是独立的 Cordis 服务 `remote.<namespace>`，必须按服务名直接反射读取；
+ * 远端命名空间是独立的 Cordis 服务 `remote:<namespace>`，必须按服务名直接反射读取；
  * 先取 `remote` 再点 `.models` 会被 Cordis 的未注入属性访问检查拒绝
- * （cannot get property "remote.models" without inject），真实页面里目录永远加载失败。 */
+ * （cannot get property "remote:models" without inject），真实页面里目录永远加载失败。 */
 export interface ModelCatalogHost {
   readonly get: (name: string, strict?: boolean) => unknown;
 }
@@ -208,11 +208,11 @@ export function parseModelCatalogResponse(raw: unknown): ModelCatalogParseResult
   return { ok: true, options: catalog.options, partial: catalog.failureCount > 0 };
 }
 
-/** 经反射面的 `remote.models.catalog()` 读取目录；失败返回 error 状态，不抛给组件树。 */
+/** 经反射面的 `remote:models` 服务调用 `catalog()` 读取目录；失败返回 error 状态，不抛给组件树。 */
 export async function loadModelCatalog(host: ModelCatalogHost): Promise<ModelCatalogState> {
   let models: unknown;
   try {
-    models = host.get("remote.models", false);
+    models = host.get(remoteServiceKey("models"), false);
   } catch (error: unknown) {
     return { status: "error", options: [], error: errorText(error) };
   }
